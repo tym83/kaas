@@ -21,6 +21,7 @@ import (
 	"github.com/tym83/kaas/internal/ratelimit"
 	"github.com/tym83/kaas/internal/server"
 	"github.com/tym83/kaas/internal/share"
+	"github.com/tym83/kaas/internal/sitebuild"
 	"github.com/tym83/kaas/internal/votes"
 	"github.com/tym83/kaas/site"
 )
@@ -43,9 +44,30 @@ func envInt(key string, def int) int {
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(log)
+	if len(os.Args) > 1 && os.Args[1] == "build" {
+		// One-shot build of SITE_SRC + SITE_OVERLAY, for local previews.
+		dir, err := builder(log).Build(context.Background())
+		if err != nil {
+			log.Error("fatal", "err", err)
+			os.Exit(1)
+		}
+		fmt.Println(dir)
+		return
+	}
 	if err := run(log); err != nil {
 		log.Error("fatal", "err", err)
 		os.Exit(1)
+	}
+}
+
+// builder configures the in-pod site rebuild from the environment.
+func builder(log *slog.Logger) *sitebuild.Builder {
+	return &sitebuild.Builder{
+		Hugo:    env("HUGO_BIN", "hugo"),
+		Src:     env("SITE_SRC", "site"),
+		Overlay: env("SITE_OVERLAY", "./data/overlay"),
+		Out:     env("SITE_BUILD_DIR", filepath.Join(os.TempDir(), "kaas-site")),
+		Log:     log,
 	}
 }
 
@@ -65,6 +87,17 @@ func run(log *slog.Logger) error {
 	}
 	if _, err := fs.Stat(siteFS, "index.html"); err != nil {
 		log.Warn("site has no index.html; build it with `make site`")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// With SITE_SRC set the site is rebuilt in the pod from the sources and
+	// the agent's overlay; the embedded build is served until the first
+	// rebuild finishes.
+	if os.Getenv("SITE_SRC") != "" {
+		swap := sitebuild.NewSwapFS(siteFS)
+		siteFS = swap
+		go builder(log).Run(ctx, swap)
 	}
 
 	shares, err := share.NewStore(filepath.Join(shareDir, "shares"))
@@ -116,9 +149,6 @@ func run(log *slog.Logger) error {
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	go pruneShares(ctx, log, shares)
 
