@@ -1,0 +1,10 @@
+{{- /* Context: dict "page" (a blog post) and optional "h" (heading level, default 2). Wide entry for the blog index, tag pages and the home page. */ -}}
+{{- $h := .h | default 2 }}
+{{- with .page }}
+<article class="post-entry">
+  <p class="post-entry__meta"><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date | time.Format ":date_long" }}</time><span aria-hidden="true">·</span><span>{{ .ReadingTime }} мин</span></p>
+  <h{{ $h }} class="post-entry__title"><a href="{{ .RelPermalink }}">{{ .Title }}</a></h{{ $h }}>
+  {{- with .Params.summary }}<p class="post-entry__sum">{{ . }}</p>{{ end }}
+  {{- with .GetTerms "tags" }}<p class="tags">{{ range . }}<a class="tag tag--soft" href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>{{ end }}</p>{{ end }}
+</article>
+{{- end }}

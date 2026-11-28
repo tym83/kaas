@@ -8,10 +8,7 @@
       {{- with .Params.doc_kind }} <span class="tag">{{ index $kinds . | default . }}</span>{{ end }}
       {{- range .Params.tags }} <span class="tag tag--soft">{{ . }}</span>{{ end }}</p>
     {{- with .Params.oneliner | default .Params.summary }}<p class="lead">{{ . }}</p>{{ end }}
-    <p class="doc__actions">
-      {{- if eq .Section "ideas" }}{{ partial "vote.html" . }}{{ end }}
-      {{- with .OutputFormats.Get "markdown" }}<a class="btn" href="{{ .RelPermalink }}" download="{{ path.Base (strings.TrimSuffix "/index.md" .RelPermalink) }}.md">скачать .md</a>{{ end }}
-    </p>
+    {{- if eq .Section "ideas" }}<p class="doc__actions">{{ partial "vote.html" . }}</p>{{ end }}
   </header>
   <div class="prose">{{ .Content }}</div>
   <p class="doc__foot"><a class="btn" href="/chat/">Обсудить с kvaps</a></p>

@@ -1,0 +1,14 @@
+{{ define "main" }}
+<div class="blog">
+  <header class="page-head">
+    <p class="crumbs"><a href="/blog/">Блог</a></p>
+    <h1>Теги</h1>
+  </header>
+  <ul class="tagcloud">
+    {{- range .Pages.ByTitle }}
+    {{- $n := len (where .Pages "Section" "blog") }}
+    {{- if $n }}<li><a class="tag tag--soft" href="{{ .RelPermalink }}">{{ .LinkTitle }}</a> <span class="muted small">{{ $n }}</span></li>{{ end }}
+    {{- end }}
+  </ul>
+</div>
+{{ end }}
