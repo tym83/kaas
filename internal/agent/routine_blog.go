@@ -15,8 +15,8 @@ import (
 // Required review sections (DESIGN §5.9: why → how it works → what it
 // means → what it cannot do yet).
 var (
-	blogSectionsRU = []string{"Зачем это нужно", "Как устроено", "Что это значит на практике", "Чего пока не умеет", "Вывод"}
-	blogSectionsEN = []string{"Why it matters", "How it works", "What it means in practice", "What it cannot do yet", "Conclusion"}
+	blogSectionsRU = []string{"Что происходит на самом деле", "Как это устроено внутри", "Что из этого следует", "Как проверить у себя"}
+	blogSectionsEN = []string{"What actually happens", "How it works inside", "What follows from it", "How to check it yourself"}
 )
 
 // pickTopic returns an unused topic whose page does not exist yet. When
@@ -53,7 +53,7 @@ func checkPost(out string, sections []string, lang string, banned []string) (sum
 	if lang == "ru" && strings.HasPrefix(strings.TrimSpace(body), "## ") {
 		return "", "", reject("no introduction before the first section")
 	}
-	if err := (Gate{Lang: lang, MinRunes: 3000, MaxRunes: 18000, Banned: banned}).Check(body); err != nil {
+	if err := (Gate{Lang: lang, MinRunes: 1800, MaxRunes: 8000, Banned: banned}).Check(body); err != nil {
 		return "", "", err
 	}
 	if err := (Gate{Lang: lang, MinRunes: 30, MaxRunes: 320, Chat: true, Banned: banned}).Check(summary); err != nil {
@@ -63,7 +63,7 @@ func checkPost(out string, sections []string, lang string, banned []string) (sum
 }
 
 func blogPrompt(t topics.Topic) string {
-	return fmt.Sprintf(`Напиши обзорную статью для своего блога по-русски на тему «%s».
+	return fmt.Sprintf(`Напиши короткий хардкорный пост для своего блога по-русски: разбор одной неочевидной вещи на тему «%s». Это не обзор технологии целиком, а одна конкретная деталь из её внутренностей, которую мало кто знает и которая реально влияет на эксплуатацию.
 
 Факты, на которые можно опираться (кроме них — только общеизвестные базовые вещи):
 %s
@@ -71,24 +71,23 @@ func blogPrompt(t topics.Topic) string {
 Формат строго такой:
 SUMMARY: <одно предложение по-русски для анонса>
 ---
-<1–2 абзаца вступления без заголовка: зачем об этом говорить и честная пометка, что это обзор по документации и первоисточникам, без собственных замеров>
-## Зачем это нужно
-## Как устроено
-<2–3 подраздела ###>
-## Что это значит на практике
-<для нод Kubernetes, платформ и тех, кто их эксплуатирует>
-## Чего пока не умеет
-## Вывод
-<твой вывод: что бы ты сделал, и почему>
+<один абзац без заголовка: неочевидное наблюдение или ловушка, с которой начинается разбор>
+## Что происходит на самом деле
+## Как это устроено внутри
+<1–2 подраздела ### про конкретный механизм ядра, Kubernetes или инфраструктурного компонента>
+## Что из этого следует
+<для тех, кто эксплуатирует ноды, кластеры и платформы: что делать иначе>
+## Как проверить у себя
+<команды или пути только из фактов; если их нет, опиши, на что смотреть>
 
-Правила: 900–1300 слов; без ссылок и URL; без раздела источников, его добавят отдельно; не выдумывай версии, цифры, флаги, пути и бенчмарки, которых нет в фактах, а если не уверен, так и скажи; блоки кода только с командами и путями из фактов; без таблиц; заголовки ровно как в шаблоне. Голос: инженер объясняет коллегам, по-русски живо и связно, без канцелярита.`, t.TitleRU, t.Notes)
+Правила: 450–750 слов; без ссылок и URL; без раздела источников, его добавят отдельно; не выдумывай версии, цифры, флаги, пути и бенчмарки, которых нет в фактах, а если не уверен, так и скажи; блоки кода только с командами и путями из фактов; без таблиц; заголовки ровно как в шаблоне. Голос: инженер объясняет коллегам, по-русски живо и связно, без канцелярита.`, t.TitleRU, t.Notes)
 }
 
 func blogTranslatePrompt(summary, body string) string {
 	return fmt.Sprintf(`Translate this blog post from Russian into natural English. Keep the markdown, code blocks and ### subsections. Output in exactly this format:
 SUMMARY: <English one sentence>
 ---
-<the body in English: first the introduction paragraphs that come before the first heading (keep them, they have no heading), then these ## headings in this order: Why it matters, How it works, What it means in practice, What it cannot do yet, Conclusion>
+<the body in English: first the introduction paragraphs that come before the first heading (keep them, they have no heading), then these ## headings in this order: What actually happens, How it works inside, What follows from it, How to check it yourself>
 
 SUMMARY: %s
 ---
@@ -118,7 +117,7 @@ func (a *Agent) doBlog(ctx context.Context) error {
 	now := a.now()
 	a.setStatus("пишу статью: «"+t.TitleRU+"»", "writing an article: \""+t.TitleEN+"\"")
 	var sumRU, bodyRU string
-	_, err := a.genDoc(ctx, r, "blog ru "+t.ID, blogPrompt(t), 7000, func(out string) (string, error) {
+	_, err := a.genDoc(ctx, r, "blog ru "+t.ID, blogPrompt(t), 3500, func(out string) (string, error) {
 		s, b, err := checkPost(out, blogSectionsRU, "ru", a.cfg.Banned)
 		sumRU, bodyRU = s, b
 		return "", err
@@ -127,7 +126,7 @@ func (a *Agent) doBlog(ctx context.Context) error {
 		return err
 	}
 	var sumEN, bodyEN string
-	_, err = a.genDoc(ctx, r, "blog en "+t.ID, blogTranslatePrompt(sumRU, bodyRU), 7000, func(out string) (string, error) {
+	_, err = a.genDoc(ctx, r, "blog en "+t.ID, blogTranslatePrompt(sumRU, bodyRU), 3500, func(out string) (string, error) {
 		s, b, err := checkPost(out, blogSectionsEN, "en", a.cfg.Banned)
 		sumEN, bodyEN = s, b
 		return "", err

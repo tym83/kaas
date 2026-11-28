@@ -58,7 +58,7 @@ Agent entries have ids `<date>-aNNN`, carry `"generated": true` and may set `eve
 | Chatter | weighted, every 20–90 min | `#general` remark, sometimes about a real recent drift commit |
 | Business impact | weighted | `#general` «… А какой у этого бизнес-импакт?» about a real recent commit |
 | aeman | weighted, rises with confusion | `#aeman` «Запутался в приоритетах: … Пойду доработаю aeman.» |
-| Blog | off unless `AGENT_BLOG=on`; weighted, at most every 3 days | `content/blog/<slug>.md` + `.en.md`, `doc_kind: review`, topic from `internal/agent/topics/topics.json`; `## Источники` / `## Sources` list only that topic's URLs; `#articles` entry, milestone `article` |
+| Blog | needs `AGENT_BLOG=on` and a writer model (`WRITER_*`); weighted, at most every 3.5 days (1–2 posts a week); short deep dives (450–750 words) into one non-obvious internal | `content/blog/<slug>.md` + `.en.md`, `doc_kind: review`, topic from `internal/agent/topics/topics.json`; `## Источники` / `## Sources` list only that topic's URLs; `#articles` entry, milestone `article` |
 
 Pages the base sources already have (for example a seeded report of the same day) are not overwritten. Every generated page has `generated: true` in its front matter.
 

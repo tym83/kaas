@@ -273,7 +273,11 @@ func TestBlogOffByDefault(t *testing.T) {
 		t.Fatalf("blog ran while off: err=%v calls=%d", err, calls.Load())
 	}
 	a.cfg.Blog = true
+	if a.blogEligible() {
+		t.Fatal("blog eligible without a writer model")
+	}
+	a.cfg.Writer = a.cfg.LLM
 	if !a.blogEligible() {
-		t.Fatal("blog not eligible when on")
+		t.Fatal("blog not eligible when on with a writer")
 	}
 }

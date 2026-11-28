@@ -74,12 +74,20 @@ func (a *Agent) genPair(ctx context.Context, r *rand.Rand, what, prompt string, 
 	return "", "", fmt.Errorf("%s: %w", what, last)
 }
 
+// writer returns the model for long texts.
+func (a *Agent) writer() *LLM {
+	if a.cfg.Writer != nil {
+		return a.cfg.Writer
+	}
+	return a.cfg.LLM
+}
+
 // genDoc asks for a longer text and validates it with check, retrying on
 // rejection.
 func (a *Agent) genDoc(ctx context.Context, r *rand.Rand, what, prompt string, maxTokens int, check func(string) (string, error)) (string, error) {
 	var last error
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		out, err := a.cfg.LLM.Complete(ctx, systemPrompt, prompt, temp(r), maxTokens)
+		out, err := a.writer().Complete(ctx, systemPrompt, prompt, temp(r), maxTokens)
 		if err != nil {
 			if errors.Is(err, ErrBusy) || ctx.Err() != nil || !errors.Is(err, ErrGate) {
 				return "", err

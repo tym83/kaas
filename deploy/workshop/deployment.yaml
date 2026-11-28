@@ -107,7 +107,17 @@ spec:
               value: /srv/site
             # Review posts stay off until a stronger model is available.
             - name: AGENT_BLOG
-              value: "off"
+              value: "on"
+            - name: WRITER_BASE_URL
+              value: https://api.kimi.com/coding/v1
+            - name: WRITER_MODEL
+              value: kimi-for-coding
+            - name: WRITER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: kvaps-kimi
+                  key: api-key
+                  optional: true
           resources:
             requests:
               cpu: 50m
