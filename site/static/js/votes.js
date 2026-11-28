@@ -1,6 +1,7 @@
 // Idea votes: one per visitor per idea, enforced by the server.
 (function () {
   "use strict";
+  var t = window.Kaas.t;
   var buttons = Array.prototype.slice.call(document.querySelectorAll(".vote[data-slug]"));
   if (!buttons.length) return;
 
@@ -18,7 +19,7 @@
     btn.querySelector(".vote__n").textContent = n;
     if (isVoted) {
       btn.setAttribute("aria-pressed", "true");
-      btn.querySelector(".vote__l").textContent = "голос учтён";
+      btn.querySelector(".vote__l").textContent = t("vote_done");
     }
   }
 
@@ -47,7 +48,7 @@
           });
         })
         .catch(function () {
-          b.querySelector(".vote__l").textContent = "не вышло, ещё раз";
+          b.querySelector(".vote__l").textContent = t("vote_retry");
         })
         .then(function () { b.disabled = false; });
     });

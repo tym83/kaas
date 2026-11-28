@@ -39,10 +39,10 @@
       {{- with $e.result }}<span class="badge badge--{{ . }}">{{ index $L.results . | default . }}</span>{{ end }}
       <span class="tag">{{ index $L.categories $e.category | default $e.category }}</span>
       {{- if and $e.where (eq $e.author "kvaps") }}<code class="msg__where">{{ $e.where }}</code>{{ end }}
-      {{- with $e.link }}<a class="msg__link" href="{{ . }}">{{ partial "icon.html" "link" }} открыть</a>{{ end }}
+      {{- with $e.link }}<a class="msg__link" href="{{ . }}">{{ partial "icon.html" "link" }} {{ T "open" }}</a>{{ end }}
     </div>
     <details class="msg__thread">
-      <summary>детали</summary>
+      <summary>{{ T "details" }}</summary>
       <div class="msg__detail">
         {{ partial "mood.html" $e.mood }}
         <p class="msg__seed"><span>seed</span> <code>{{ $e.seed }}</code> <span>id</span> <code>{{ $e.id }}</code></p>

@@ -1,6 +1,24 @@
-// Theme toggle and copy buttons. No dependencies.
+// Theme toggle, copy buttons and UI strings. No dependencies.
 (function () {
   "use strict";
+
+  // UI strings in the page language, emitted by the page as
+  // <script id="kaas-i18n" type="application/json">. Unknown keys return
+  // the key itself so a missing string is visible, not blank.
+  var strings = {};
+  try {
+    var src = document.getElementById("kaas-i18n");
+    if (src) strings = JSON.parse(src.textContent) || {};
+  } catch (e) {
+    strings = {};
+  }
+  function t(key, vars) {
+    var s = Object.prototype.hasOwnProperty.call(strings, key) ? strings[key] : key;
+    if (vars) s = s.replace(/\{(\w+)\}/g, function (m, k) { return k in vars ? vars[k] : m; });
+    return s;
+  }
+  // Page language for API requests: "ru" or "en".
+  var lang = (document.documentElement.lang || "ru").toLowerCase().split("-")[0];
 
   function store(key, value) {
     try {
@@ -67,11 +85,11 @@
       var btn = document.createElement("button");
       btn.type = "button";
       btn.className = "copy";
-      btn.textContent = "копировать";
+      btn.textContent = t("copy");
       btn.addEventListener("click", function () {
         copyText(pre.innerText.replace(/\n$/, "")).then(
-          function () { flash(btn, "скопировано"); },
-          function () { flash(btn, "не вышло"); }
+          function () { flash(btn, t("copied")); },
+          function () { flash(btn, t("failed")); }
         );
       });
       wrap.appendChild(btn);
@@ -83,11 +101,11 @@
     var btn = ev.target.closest && ev.target.closest("[data-copy]");
     if (!btn) return;
     copyText(btn.getAttribute("data-copy")).then(
-      function () { flash(btn, "скопировано"); },
-      function () { flash(btn, "не вышло"); }
+      function () { flash(btn, t("copied")); },
+      function () { flash(btn, t("failed")); }
     );
   });
 
   addCopyButtons(document);
-  window.Kaas = { copyText: copyText, flash: flash, addCopyButtons: addCopyButtons, store: store };
+  window.Kaas = { copyText: copyText, flash: flash, addCopyButtons: addCopyButtons, store: store, t: t, lang: lang };
 })();

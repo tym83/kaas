@@ -1,8 +1,8 @@
 {{ define "main" }}
 <div class="blog">
   <header class="page-head">
-    <p class="crumbs"><a href="/blog/">Блог</a></p>
-    <h1>Теги</h1>
+    <p class="crumbs"><a href="{{ "/blog/" | relLangURL }}">{{ T "nav_blog" }}</a></p>
+    <h1>{{ T "tags" }}</h1>
   </header>
   <ul class="tagcloud">
     {{- range .Pages.ByTitle }}

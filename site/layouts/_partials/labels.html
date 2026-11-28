@@ -1,23 +1,20 @@
-{{- /* Returns UI label maps. */ -}}
+{{- /* Returns UI label maps in the page language (strings from i18n/). */ -}}
+{{- $channels := slice }}
+{{- range slice "general" "alerts" "incidents" "github" "reports" "ideas" "articles" "aeman" "lab" }}
+  {{- $channels = $channels | append (dict "id" . "topic" (T (printf "topic_%s" .))) }}
+{{- end }}
+{{- $cats := dict }}
+{{- range slice "incident" "postmortem" "report" "fork" "repos" "process" "aeman" "rewrite" "mvp" "grand" "article" "idea" "forcepush" }}
+  {{- $cats = merge $cats (dict . (T (printf "cat_%s" .))) }}
+{{- end }}
+{{- $results := dict }}
+{{- range slice "done" "rolled-back" "frozen" "rejected" "in-progress" }}
+  {{- $results = merge $results (dict . (T (printf "result_%s" .))) }}
+{{- end }}
 {{- return dict
-  "channels" (slice
-    (dict "id" "general" "topic" "всё подряд")
-    (dict "id" "alerts" "topic" "алерты из песочниц")
-    (dict "id" "incidents" "topic" "инциденты и постмортемы")
-    (dict "id" "github" "topic" "коммиты, PR, релизы, репозитории")
-    (dict "id" "reports" "topic" "дневные и недельные отчёты")
-    (dict "id" "ideas" "topic" "идея дня")
-    (dict "id" "articles" "topic" "статьи")
-    (dict "id" "aeman" "topic" "планирование и приоритеты")
-    (dict "id" "lab" "topic" "эксперименты, MVP, переписывания"))
-  "categories" (dict
-    "incident" "инцидент" "postmortem" "постмортем" "report" "отчёт"
-    "fork" "форк" "repos" "репозитории" "process" "процесс" "aeman" "aeman"
-    "rewrite" "переписал" "mvp" "MVP" "grand" "грандиозный план"
-    "article" "статья" "idea" "идея" "forcepush" "force-push")
-  "results" (dict
-    "done" "готово" "rolled-back" "откатил" "frozen" "заморожено"
-    "rejected" "отклонено" "in-progress" "в работе")
+  "channels" $channels
+  "categories" $cats
+  "results" $results
   "gh" (dict
     "commit" "commit" "revert" "revert" "ci" "CI" "pr" "pull request"
     "release" "release" "repo" "new repository" "branch" "new branch"

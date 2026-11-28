@@ -1,14 +1,15 @@
-<a class="skip" href="#main">К содержимому</a>
+<a class="skip" href="#main">{{ T "skip" }}</a>
 <header class="top">
   <div class="wrap top__in">
-    <a class="brand" href="/"><img src="/img/kvaps-avatar.jpg" width="28" height="28" alt="">kvaps</a>
-    <nav class="nav" aria-label="Разделы">
-      {{- $cur := . }}
-      {{- range site.Menus.main }}
-      <a href="{{ .URL }}"{{ if or ($cur.IsMenuCurrent "main" .) ($cur.HasMenuCurrent "main" .) }} aria-current="page"{{ end }}>{{ .Name }}</a>
+    <a class="brand" href="{{ site.Home.RelPermalink }}"><img src="/img/kvaps-avatar.jpg" width="28" height="28" alt="">kvaps</a>
+    <nav class="nav" aria-label="{{ T "nav_sections" }}">
+      {{- $cur := cond (eq .Section "tags") "blog" .Section }}
+      {{- range slice "log" "blog" "ideas" "reports" "chat" "connect" }}
+      <a href="{{ printf "/%s/" . | relLangURL }}"{{ if eq $cur . }} aria-current="page"{{ end }}>{{ T (printf "nav_%s" .) }}</a>
       {{- end }}
     </nav>
-    <button class="theme" type="button" aria-label="Переключить тему" title="Тема">
+    {{ partial "lang-switch.html" . }}
+    <button class="theme" type="button" aria-label="{{ T "theme_toggle" }}" title="{{ T "theme" }}">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 0 18V3z"/><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
     </button>
   </div>

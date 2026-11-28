@@ -1,20 +1,21 @@
 {{- /* Context: normalized entries. Computed at build time. */ -}}
 {{- $e := . }}
 {{- $biz := 0 }}
-{{- range $e }}{{ if strings.Contains (lower .what) "бизнес-импакт" }}{{ $biz = add $biz 1 }}{{ end }}{{ end }}
+{{- $marker := site.Params.bizImpactMarker | default "" }}
+{{- if $marker }}{{ range $e }}{{ if strings.Contains (lower .what_ru) $marker }}{{ $biz = add $biz 1 }}{{ end }}{{ end }}{{ end }}
 {{- $rows := slice
-  (slice "попыток force-push" (len (where $e "category" "forcepush")))
-  (slice "MVP выпущено" (len (where $e "milestone" "mvp")))
-  (slice "переписываний начато" (len (where $e "milestone" "rewrite")))
-  (slice "статей" (len (where $e "milestone" "article")))
-  (slice "идей" (len (where $e "milestone" "idea")))
-  (slice "раз спросил про бизнес-импакт" $biz) }}
+  (slice (T "score_forcepush") (len (where $e "category" "forcepush")))
+  (slice (T "score_mvp") (len (where $e "milestone" "mvp")))
+  (slice (T "score_rewrite") (len (where $e "milestone" "rewrite")))
+  (slice (T "score_article") (len (where $e "milestone" "article")))
+  (slice (T "score_idea") (len (where $e "milestone" "idea")))
+  (slice (T "score_biz") $biz) }}
 <section class="score" aria-labelledby="score-h">
-  <h2 id="score-h">Счёт</h2>
+  <h2 id="score-h">{{ T "score" }}</h2>
   <ul class="score__list">
     {{- range $rows }}
     <li><span class="score__n">{{ index . 1 }}</span><span class="score__l">{{ index . 0 }}</span></li>
     {{- end }}
   </ul>
-  <p class="muted small">Считается по логу при сборке сайта.</p>
+  <p class="muted small">{{ T "score_note" }}</p>
 </section>

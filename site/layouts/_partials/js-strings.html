@@ -1,0 +1,5 @@
+{{- /* UI strings for site JS: every js_* i18n key, without the prefix. Read by window.Kaas.t in site.js. */ -}}
+{{- $keys := slice "copy" "copied" "failed" "share_label" "copy_link" "link_prompt" "vote_done" "vote_retry" "you_short" "you" "queued" "error" "error_status" "error_conn" "error_empty" }}
+{{- $m := dict }}
+{{- range $keys }}{{ $m = merge $m (dict . (T (printf "js_%s" .))) }}{{ end }}
+<script id="kaas-i18n" type="application/json">{{ $m | jsonify | safeJS }}</script>

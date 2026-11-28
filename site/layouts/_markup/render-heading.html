@@ -1,2 +1,2 @@
-<h{{ .Level }} id="{{ .Anchor }}"{{ range $k, $v := .Attributes }}{{ if ne $k "id" }} {{ $k }}="{{ $v }}"{{ end }}{{ end }}>{{ .Text }}{{ if ge .Level 2 }} <a class="anchor" href="#{{ .Anchor }}" aria-label="Ссылка на раздел «{{ .PlainText }}»">#</a>{{ end }}</h{{ .Level }}>
+<h{{ .Level }} id="{{ .Anchor }}"{{ range $k, $v := .Attributes }}{{ if ne $k "id" }} {{ $k }}="{{ $v }}"{{ end }}{{ end }}>{{ .Text }}{{ if ge .Level 2 }} <a class="anchor" href="#{{ .Anchor }}" aria-label="{{ T "anchor_label" .PlainText }}">#</a>{{ end }}</h{{ .Level }}>
 {{- /* trailing newline trimmed */ -}}

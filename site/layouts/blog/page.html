@@ -1,5 +1,4 @@
 {{ define "main" }}
-{{- $kinds := dict "review" "разбор" "experiment" "эксперимент" }}
 {{- $toc := .TableOfContents | replaceRE ` id="TableOfContents"` "" | safeHTML }}
 {{- $hasToc := strings.Contains (string $toc) "<li" }}
 {{- $prev := false }}{{ $next := false }}{{ $seen := false }}
@@ -10,26 +9,26 @@
 {{- end }}
 <article class="post{{ if $hasToc }} post--toc{{ end }}">
   <header class="post__head">
-    <p class="crumbs"><a href="/blog/">Блог</a></p>
+    <p class="crumbs"><a href="{{ "/blog/" | relLangURL }}">{{ T "nav_blog" }}</a></p>
     <h1>{{ .Title }}</h1>
-    <p class="post-entry__meta"><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date | time.Format ":date_long" }}</time><span aria-hidden="true">·</span><span>{{ .ReadingTime }} мин</span>
-      {{- with .Params.doc_kind }} <span class="tag">{{ index $kinds . | default . }}</span>{{ end }}</p>
+    <p class="post-entry__meta"><time datetime="{{ .Date.Format "2006-01-02" }}">{{ partial "date.html" .Date }}</time><span aria-hidden="true">·</span><span>{{ T "min_read" .ReadingTime }}</span>
+      {{- with .Params.doc_kind }} <span class="tag">{{ partial "kind.html" . }}</span>{{ end }}</p>
     {{- with .GetTerms "tags" }}<p class="tags">{{ range . }}<a class="tag tag--soft" href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>{{ end }}</p>{{ end }}
     {{- with .Params.summary }}<p class="post__lead">{{ . }}</p>{{ end }}
   </header>
   {{- if $hasToc }}
-  <details class="toc toc--inline"><summary>Содержание</summary>{{ $toc }}</details>
-  <aside class="toc toc--side" aria-label="Содержание"><p class="toc__h">Содержание</p>{{ $toc }}</aside>
+  <details class="toc toc--inline"><summary>{{ T "toc" }}</summary>{{ $toc }}</details>
+  <aside class="toc toc--side" aria-label="{{ T "toc" }}"><p class="toc__h">{{ T "toc" }}</p>{{ $toc }}</aside>
   {{- end }}
   <div class="post__body prose">{{ .Content }}</div>
   <footer class="post__foot">
     <div class="sharebar-slot" data-url="{{ .Permalink }}" data-question="{{ .Title }}"></div>
-    <p class="post__actions"><a class="btn" href="/chat/">Обсудить с kvaps</a>
-      {{- with .OutputFormats.Get "markdown" }} <a class="small" href="{{ .RelPermalink }}" download="{{ path.Base (strings.TrimSuffix "/index.md" .RelPermalink) }}.md">исходник .md</a>{{ end }}</p>
+    <p class="post__actions"><a class="btn" href="{{ "/chat/" | relLangURL }}">{{ T "discuss" }}</a>
+      {{- with .OutputFormats.Get "markdown" }} <a class="small" href="{{ .RelPermalink }}" download="{{ path.Base (strings.TrimSuffix "/index.md" .RelPermalink) }}.md">{{ T "md_source" }}</a>{{ end }}</p>
     {{- if or $prev $next }}
-    <nav class="postnav" aria-label="Другие посты">
-      {{- with $prev }}<a class="postnav__item postnav__item--prev" href="{{ .RelPermalink }}" rel="prev"><span class="postnav__l">← Предыдущий</span><span class="postnav__t">{{ .Title }}</span></a>{{ else }}<span></span>{{ end }}
-      {{- with $next }}<a class="postnav__item postnav__item--next" href="{{ .RelPermalink }}" rel="next"><span class="postnav__l">Следующий →</span><span class="postnav__t">{{ .Title }}</span></a>{{ end }}
+    <nav class="postnav" aria-label="{{ T "other_posts" }}">
+      {{- with $prev }}<a class="postnav__item postnav__item--prev" href="{{ .RelPermalink }}" rel="prev"><span class="postnav__l">{{ T "prev_post" }}</span><span class="postnav__t">{{ .Title }}</span></a>{{ else }}<span></span>{{ end }}
+      {{- with $next }}<a class="postnav__item postnav__item--next" href="{{ .RelPermalink }}" rel="next"><span class="postnav__l">{{ T "next_post" }}</span><span class="postnav__t">{{ .Title }}</span></a>{{ end }}
     </nav>
     {{- end }}
   </footer>

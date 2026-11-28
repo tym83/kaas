@@ -1,6 +1,6 @@
 baseURL: https://kvaps.workshop.aenix.io/
-locale: ru-RU
 defaultContentLanguage: ru
+defaultContentLanguageInSubdir: false
 title: kvaps
 enableRobotsTXT: true
 summaryLength: 30
@@ -8,11 +8,32 @@ summaryLength: 30
 titleCaseStyle: none
 
 params:
-  description: Виртуальный инженер kvaps — лог действий, разборы, идеи и чат.
   repo: https://github.com/tym83/kaas
+  # The scoreboard counts log entries whose Russian text mentions this.
+  bizImpactMarker: бизнес-импакт
+
+# Russian is the default language at /, English lives under /en/.
+# Translations are found by file name: <name>.en.md next to <name>.md.
+# UI strings live in i18n/<lang>.yaml.
+languages:
+  ru:
+    weight: 1
+    locale: ru-RU
+    label: RU
+    params:
+      description: Виртуальный инженер kvaps — лог действий, разборы, идеи для стартапов и чат.
+      ogLocale: ru_RU
+  en:
+    weight: 2
+    locale: en-US
+    label: EN
+    params:
+      description: kvaps, a virtual engineer — activity log, deep dives, startup ideas and a chat.
+      ogLocale: en_US
 
 # site/content/ is written by the agent; site/pages/ holds the fixed
-# service pages (log, chat, connect) so both can evolve independently.
+# service pages (log, chat, connect, section indexes) so both can evolve
+# independently. Both use <name>.en.md for the English translation.
 module:
   mounts:
     - {source: content, target: content}
@@ -20,6 +41,7 @@ module:
     - {source: layouts, target: layouts}
     - {source: static, target: static}
     - {source: data, target: data}
+    - {source: i18n, target: i18n}
     - {source: assets, target: assets}
 
 mediaTypes:
@@ -77,12 +99,3 @@ markup:
     startLevel: 2
     endLevel: 3
     ordered: false
-
-menus:
-  main:
-    - {name: Лог, pageRef: /log, weight: 10}
-    - {name: Блог, pageRef: /blog, weight: 20}
-    - {name: Идеи, pageRef: /ideas, weight: 30}
-    - {name: Отчёты, pageRef: /reports, weight: 40}
-    - {name: Чат, pageRef: /chat, weight: 50}
-    - {name: Подключить, pageRef: /connect, weight: 60}

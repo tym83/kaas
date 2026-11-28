@@ -1,8 +1,8 @@
 {{- /* Context: a pager. Newer pages come first. */ -}}
 {{- if gt .TotalPages 1 }}
-<nav class="pager" aria-label="Страницы">
-  {{- if .HasPrev }}<a class="btn" href="{{ .Prev.URL }}" rel="prev">← Новее</a>{{ else }}<span></span>{{ end }}
-  <span class="muted small">стр. {{ .PageNumber }} из {{ .TotalPages }}</span>
-  {{- if .HasNext }}<a class="btn" href="{{ .Next.URL }}" rel="next">Старее →</a>{{ else }}<span></span>{{ end }}
+<nav class="pager" aria-label="{{ T "pages" }}">
+  {{- if .HasPrev }}<a class="btn" href="{{ .Prev.URL }}" rel="prev">{{ T "newer" }}</a>{{ else }}<span></span>{{ end }}
+  <span class="muted small">{{ T "page_of" (dict "N" .PageNumber "Total" .TotalPages) }}</span>
+  {{- if .HasNext }}<a class="btn" href="{{ .Next.URL }}" rel="next">{{ T "older" }}</a>{{ else }}<span></span>{{ end }}
 </nav>
 {{- end }}

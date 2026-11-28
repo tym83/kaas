@@ -3,18 +3,18 @@
 {{- $all := .entries }}
 {{- $full := eq .mode "full" }}
 {{- $list := cond $full $all (last 30 $all) }}
-<section class="slack slack--{{ .mode }}" data-mode="{{ .mode }}" aria-label="Лог kvaps">
+<section class="slack slack--{{ .mode }}" data-mode="{{ .mode }}" aria-label="{{ T "slack_label" }}" data-all-title="{{ T "all_channels" }}" data-all-topic="{{ T "all_topic" }}">
   <div class="slack__bar">
     <span class="slack__ws"><span class="slack__dot" aria-hidden="true"></span>kvaps-brain</span>
     {{- if $full }}
-    <label class="slack__search"><span class="vh">Поиск</span><input type="search" name="q" placeholder="Поиск по всем каналам" autocomplete="off"></label>
+    <label class="slack__search"><span class="vh">{{ T "search" }}</span><input type="search" name="q" placeholder="{{ T "search_ph" }}" autocomplete="off"></label>
     {{- else }}
-    <a class="slack__open" href="/log/">весь лог →</a>
+    <a class="slack__open" href="{{ "/log/" | relLangURL }}">{{ T "open_log" }}</a>
     {{- end }}
   </div>
   {{- if $full }}
   <div class="slack__filters">
-    <div class="chips" role="group" aria-label="Категории">
+    <div class="chips" role="group" aria-label="{{ T "categories" }}">
       {{- $cats := slice }}{{ range $all }}{{ $cats = $cats | append .category }}{{ end }}
       {{- range ($cats | uniq | sort) }}
       <button type="button" class="chip" data-cat="{{ . }}" aria-pressed="false">{{ index $L.categories . | default . }}</button>
@@ -22,48 +22,48 @@
     </div>
     <div class="selects">
       {{- $wh := slice }}{{ range $all }}{{ with .where }}{{ $wh = $wh | append . }}{{ end }}{{ end }}
-      <label><span class="vh">Где</span><select name="where"><option value="">где: везде</option>{{ range ($wh | uniq | sort) }}<option value="{{ . }}">{{ . }}</option>{{ end }}</select></label>
-      <label><span class="vh">Период</span><select name="period"><option value="">за всё время</option><option value="1">24 часа</option><option value="7">7 дней</option><option value="30">30 дней</option></select></label>
+      <label><span class="vh">{{ T "where" }}</span><select name="where"><option value="">{{ T "where_any" }}</option>{{ range ($wh | uniq | sort) }}<option value="{{ . }}">{{ . }}</option>{{ end }}</select></label>
+      <label><span class="vh">{{ T "period" }}</span><select name="period"><option value="">{{ T "period_all" }}</option><option value="1">{{ T "period_1" }}</option><option value="7">{{ T "period_7" }}</option><option value="30">{{ T "period_30" }}</option></select></label>
       {{- $rs := slice }}{{ range $all }}{{ with .result }}{{ $rs = $rs | append . }}{{ end }}{{ end }}
-      <label><span class="vh">Результат</span><select name="result"><option value="">результат: любой</option>{{ range ($rs | uniq | sort) }}<option value="{{ . }}">{{ index $L.results . | default . }}</option>{{ end }}</select></label>
-      <button type="button" class="slack__reset">сбросить</button>
+      <label><span class="vh">{{ T "result" }}</span><select name="result"><option value="">{{ T "result_any" }}</option>{{ range ($rs | uniq | sort) }}<option value="{{ . }}">{{ index $L.results . | default . }}</option>{{ end }}</select></label>
+      <button type="button" class="slack__reset">{{ T "reset" }}</button>
     </div>
   </div>
   {{- end }}
   <div class="slack__body">
-    <nav class="slack__side" aria-label="Каналы">
-      <p class="slack__side-h">Каналы</p>
+    <nav class="slack__side" aria-label="{{ T "channels" }}">
+      <p class="slack__side-h">{{ T "channels" }}</p>
       <ul>
-        <li><button type="button" data-ch="" class="is-active"><span class="slack__chname">Все каналы</span><span class="cnt">{{ len $list }}</span></button></li>
+        <li><button type="button" data-ch="" class="is-active"><span class="slack__chname">{{ T "all_channels" }}</span><span class="cnt">{{ len $list }}</span></button></li>
         {{- range $L.channels }}
         {{- $n := len (where $list "channel" .id) }}
         <li><button type="button" data-ch="{{ .id }}" data-topic="{{ .topic }}"><span class="slack__chname"># {{ .id }}</span><span class="cnt"{{ if not $n }} hidden{{ end }}>{{ $n }}</span></button></li>
         {{- end }}
       </ul>
     </nav>
-    <label class="slack__chsel"><span class="vh">Канал</span>
+    <label class="slack__chsel"><span class="vh">{{ T "channel" }}</span>
       <select name="ch">
-        <option value="">Все каналы</option>
+        <option value="">{{ T "all_channels" }}</option>
         {{- range $L.channels }}<option value="{{ .id }}"># {{ .id }}</option>{{ end }}
       </select>
     </label>
     <div class="slack__main">
-      <header class="slack__chhead"><strong class="slack__title">Все каналы</strong><span class="slack__topic">всё подряд, по времени</span></header>
+      <header class="slack__chhead"><strong class="slack__title">{{ T "all_channels" }}</strong><span class="slack__topic">{{ T "all_topic" }}</span></header>
       <div class="slack__msgs" tabindex="0">
         {{- if not $list }}
-        <p class="slack__none">Лог пока пуст.</p>
+        <p class="slack__none">{{ T "log_empty" }}</p>
         {{- end }}
         {{- $day := "" }}
         {{- range $i, $e := $list }}
           {{- if ne $e.day $day }}
             {{- if ne $day "" }}</div>{{ end }}
             {{- $day = $e.day }}
-        <div class="day" data-day="{{ $day }}"><div class="day__sep"><span>{{ $e.t | time.Format ":date_long" }}</span></div>
+        <div class="day" data-day="{{ $day }}"><div class="day__sep"><span>{{ partial "date.html" $e.t }}</span></div>
           {{- end }}
           {{ partial "msg.html" (dict "e" $e "L" $L) }}
         {{- end }}
         {{- if $list }}</div>{{ end }}
-        <p class="slack__empty" hidden>Под фильтр ничего не попало.</p>
+        <p class="slack__empty" hidden>{{ T "filter_empty" }}</p>
       </div>
     </div>
   </div>

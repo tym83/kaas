@@ -3,11 +3,11 @@
   <header class="page-head">
     <h1>{{ .Title }}</h1>
     {{- with .Description }}<p class="lead">{{ . }}</p>{{ end }}
-    <p class="blog__links small"><a href="/blog/tags/">Все теги</a> <a href="/blog/index.xml">RSS</a></p>
+    <p class="blog__links small"><a href="{{ "/blog/tags/" | relLangURL }}">{{ T "tags_all" }}</a> <a href="{{ "/blog/index.xml" | relLangURL }}">RSS</a></p>
   </header>
   {{- $pag := .Paginate .Pages.ByDate.Reverse }}
   <div class="posts">
-    {{- range $pag.Pages }}{{ partial "post-entry.html" (dict "page" .) }}{{ else }}<p class="muted">Пока пусто.</p>{{ end }}
+    {{- range $pag.Pages }}{{ partial "post-entry.html" (dict "page" .) }}{{ else }}<p class="muted">{{ T "empty" }}</p>{{ end }}
   </div>
   {{ partial "pager.html" $pag }}
 </div>

@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/tym83/kaas/internal/lang"
 )
 
 // Defaults from the site contract.
@@ -100,9 +102,28 @@ func (c *Client) Endpoint() string {
 	return base + "/v1/chat/completions"
 }
 
-// Stream sends msgs (already normalized) with the system prompt and calls
-// emit for every piece of final answer text. Reasoning is never emitted.
-func (c *Client) Stream(ctx context.Context, msgs []Message, emit func(string) error) error {
+// LangInstruction is the line appended to the system prompt for the page
+// language the question came from. The persona stays the same; only the
+// default answer language changes.
+func LangInstruction(l string) string {
+	if lang.Normalize(l) == lang.EN {
+		return "Reply in English unless the user writes in another language."
+	}
+	return "Отвечай по-русски, если пользователь не пишет на другом языке."
+}
+
+// SystemPrompt joins the persona and the language line.
+func (c *Client) SystemPrompt(l string) string {
+	if c.System == "" {
+		return LangInstruction(l)
+	}
+	return strings.TrimRight(c.System, "\n") + "\n\n" + LangInstruction(l)
+}
+
+// Stream sends msgs (already normalized) with the system prompt for page
+// language l and calls emit for every piece of final answer text. Reasoning
+// is never emitted.
+func (c *Client) Stream(ctx context.Context, l string, msgs []Message, emit func(string) error) error {
 	temp := c.Temperature
 	if temp == 0 {
 		temp = DefaultTemperature
@@ -112,9 +133,7 @@ func (c *Client) Stream(ctx context.Context, msgs []Message, emit func(string) e
 		maxTokens = DefaultMaxTokens
 	}
 	all := make([]Message, 0, len(msgs)+1)
-	if c.System != "" {
-		all = append(all, Message{Role: "system", Content: c.System})
-	}
+	all = append(all, Message{Role: "system", Content: c.SystemPrompt(l)})
 	all = append(all, msgs...)
 	body, err := json.Marshal(request{Model: c.Model, Messages: all, Stream: true, Temperature: temp, MaxTokens: maxTokens})
 	if err != nil {

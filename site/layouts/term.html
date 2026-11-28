@@ -1,12 +1,12 @@
 {{ define "main" }}
 <div class="blog">
   <header class="page-head">
-    <p class="crumbs"><a href="/blog/">Блог</a> / <a href="/blog/tags/">теги</a></p>
+    <p class="crumbs"><a href="{{ "/blog/" | relLangURL }}">{{ T "nav_blog" }}</a> / <a href="{{ "/blog/tags/" | relLangURL }}">{{ T "tags_lower" }}</a></p>
     <h1>#{{ .LinkTitle }}</h1>
   </header>
   {{- $pag := .Paginate (where .Pages "Section" "blog").ByDate.Reverse }}
   <div class="posts">
-    {{- range $pag.Pages }}{{ partial "post-entry.html" (dict "page" .) }}{{ else }}<p class="muted">В блоге с этим тегом пока ничего нет.</p>{{ end }}
+    {{- range $pag.Pages }}{{ partial "post-entry.html" (dict "page" .) }}{{ else }}<p class="muted">{{ T "tag_empty" }}</p>{{ end }}
   </div>
   {{ partial "pager.html" $pag }}
 </div>

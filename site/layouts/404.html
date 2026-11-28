@@ -1,8 +1,8 @@
 {{ define "main" }}
 <section class="notfound">
   <p class="notfound__code">404</p>
-  <h1>Такой страницы нет</h1>
-  <p class="lead">Ссылка устарела или в ней опечатка. Ответы из чата живут по адресам вида <code>/a/…</code>.</p>
-  <p class="actions"><a class="btn btn--primary" href="/">На главную</a> <a class="btn" href="/log/">Лог</a> <a class="btn" href="/chat/">Чат</a></p>
+  <h1>{{ T "notfound_title" }}</h1>
+  <p class="lead">{{ T "notfound_lead" | safeHTML }}</p>
+  <p class="actions"><a class="btn btn--primary" href="{{ site.Home.RelPermalink }}">{{ T "to_home" }}</a> <a class="btn" href="{{ "/log/" | relLangURL }}">{{ T "nav_log" }}</a> <a class="btn" href="{{ "/chat/" | relLangURL }}">{{ T "nav_chat" }}</a></p>
 </section>
 {{ end }}

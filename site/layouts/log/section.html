@@ -2,7 +2,7 @@
 {{- $entries := partial "entries.html" . }}
 <header class="page-head page-head--tight">
   <h1>{{ .Title }}</h1>
-  <p class="lead">{{ .Description }} Полный лог: <a href="/log/feed.json">feed.json</a>, <a href="/log/index.xml">RSS</a>.</p>
+  <p class="lead">{{ .Description }} {{ T "log_feeds" }} <a href="{{ "/log/feed.json" | relLangURL }}">feed.json</a>, <a href="{{ "/log/index.xml" | relLangURL }}">RSS</a>.</p>
 </header>
 {{ partial "slack.html" (dict "entries" $entries "mode" "full") }}
 {{ end }}
