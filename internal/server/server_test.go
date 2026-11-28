@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -18,6 +19,8 @@ import (
 	"time"
 
 	"github.com/tym83/kaas/internal/chat"
+	"github.com/tym83/kaas/internal/guard"
+	"github.com/tym83/kaas/internal/metrics"
 	"github.com/tym83/kaas/internal/ratelimit"
 	"github.com/tym83/kaas/internal/share"
 	"github.com/tym83/kaas/internal/votes"
@@ -35,14 +38,17 @@ func testSite() fstest.MapFS {
 }
 
 type env struct {
-	srv    *httptest.Server
-	shares *share.Store
+	srv       *httptest.Server
+	shares    *share.Store
+	sharesDir string
+	metrics   *metrics.Registry
 }
 
 func newEnv(t *testing.T, cfg Config) env {
 	t.Helper()
 	dir := t.TempDir()
-	shares, err := share.NewStore(filepath.Join(dir, "shares"))
+	sharesDir := filepath.Join(dir, "shares")
+	shares, err := share.NewStore(sharesDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,13 +65,16 @@ func newEnv(t *testing.T, cfg Config) env {
 	cfg.TrustProxy = true
 	cfg.Logger = slog.New(slog.DiscardHandler)
 	cfg.PublicURL = "https://kvaps.example"
+	if cfg.Metrics == nil {
+		cfg.Metrics = metrics.New()
+	}
 	s, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	hs := httptest.NewServer(s.Handler())
 	t.Cleanup(hs.Close)
-	return env{srv: hs, shares: shares}
+	return env{srv: hs, shares: shares, sharesDir: sharesDir, metrics: cfg.Metrics}
 }
 
 func post(t *testing.T, url, ip, body string) *http.Response {
@@ -164,7 +173,7 @@ func TestChatSSEProxy(t *testing.T) {
 			e := newEnv(t, Config{Chat: &chat.Client{BaseURL: up.URL, Model: "m", System: "persona"}})
 
 			var msgs []chat.Message
-			for i := range 20 {
+			for i := range guard.MaxMessages - 1 {
 				msgs = append(msgs, chat.Message{Role: map[bool]string{true: "user", false: "assistant"}[i%2 == 0], Content: fmt.Sprintf("t%d", i)})
 			}
 			msgs = append(msgs, chat.Message{Role: "user", Content: "почему поды висят?"})
@@ -338,14 +347,7 @@ func TestShareAndOGMeta(t *testing.T) {
 	e := newEnv(t, Config{})
 	q := strings.Repeat("Почему etcd-2 сидит без лидера при частичном разрезе сети? ", 3)
 	a := "Это не баг, а **PreVote**.\n\n<script>alert(1)</script>\n\n```\netcdctl endpoint status\n```\n" + strings.Repeat("Дальше подробности. ", 20)
-	body, _ := json.Marshal(map[string]string{"question": q, "answer": a})
-	resp := post(t, e.srv.URL+"/api/share", "10.2.0.1", string(body))
-	var res struct{ ID, URL string }
-	_ = json.NewDecoder(resp.Body).Decode(&res)
-	_ = resp.Body.Close()
-	if resp.StatusCode != http.StatusCreated || !share.ValidID(res.ID) || res.URL != "https://kvaps.example/a/"+res.ID {
-		t.Fatalf("share response %d %+v", resp.StatusCode, res)
-	}
+	res := recordAndShare(t, e, q, a, "ru")
 
 	pr, err := http.Get(e.srv.URL + "/a/" + res.ID)
 	if err != nil {
@@ -399,32 +401,47 @@ func TestShareAndOGMeta(t *testing.T) {
 	}
 }
 
-func sharePageFor(t *testing.T, e env, body string) string {
+type shareResult struct{ ID, URL string }
+
+// recordAndShare records an answer the way the chat does and publishes it
+// through the API.
+func recordAndShare(t *testing.T, e env, q, a, l string) shareResult {
 	t.Helper()
-	resp := post(t, e.srv.URL+"/api/share", "10.5.0.1", body)
-	var res struct{ ID string }
+	rec, err := e.shares.Record(q, a, l, "safe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp := post(t, e.srv.URL+"/api/share", "10.5.0.1", `{"answer_id":"`+rec.ID+`"}`)
+	var res shareResult
 	_ = json.NewDecoder(resp.Body).Decode(&res)
 	_ = resp.Body.Close()
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("share status %d", resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated || res.ID != rec.ID || res.URL != "https://kvaps.example/a/"+res.ID {
+		t.Fatalf("share response %d %+v", resp.StatusCode, res)
 	}
-	if got, err := e.shares.Get(res.ID); err != nil {
-		t.Fatal(err)
-	} else if want := map[bool]string{true: "en", false: "ru"}[strings.Contains(body, `"lang":"en"`)]; got.Lang != want {
-		t.Fatalf("stored lang %q, want %q", got.Lang, want)
-	}
-	pr, err := http.Get(e.srv.URL + "/a/" + res.ID)
+	return res
+}
+
+func getPage(t *testing.T, url string) (int, string) {
+	t.Helper()
+	pr, err := http.Get(url)
 	if err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := io.ReadAll(pr.Body)
 	_ = pr.Body.Close()
-	return string(raw)
+	return pr.StatusCode, string(raw)
+}
+
+func sharePageFor(t *testing.T, e env, q, a, l string) string {
+	t.Helper()
+	res := recordAndShare(t, e, q, a, l)
+	_, page := getPage(t, e.srv.URL+"/a/"+res.ID)
+	return page
 }
 
 func TestSharePageLang(t *testing.T) {
 	e := newEnv(t, Config{})
-	en := sharePageFor(t, e, `{"question":"Why is etcd leaderless?","answer":"PreVote.","lang":"en"}`)
+	en := sharePageFor(t, e, "Why is etcd leaderless?", "PreVote.", "en")
 	for _, want := range []string{
 		`<html lang="en">`,
 		`<meta property="og:locale" content="en_US">`,
@@ -441,7 +458,7 @@ func TestSharePageLang(t *testing.T) {
 		t.Error("en share page has Russian UI")
 	}
 
-	ru := sharePageFor(t, e, `{"question":"Почему etcd без лидера?","answer":"PreVote."}`)
+	ru := sharePageFor(t, e, "Почему etcd без лидера?", "PreVote.", "")
 	for _, want := range []string{
 		`<html lang="ru">`,
 		`<meta property="og:locale" content="ru_RU">`,
@@ -454,12 +471,40 @@ func TestSharePageLang(t *testing.T) {
 	}
 }
 
-func TestShareRejectsEmpty(t *testing.T) {
+func TestShareRejectsForgedAnswers(t *testing.T) {
 	e := newEnv(t, Config{})
-	resp := post(t, e.srv.URL+"/api/share", "", `{"question":"q","answer":"  "}`)
+	// The old API: text from the client. No answer_id, no page.
+	resp := post(t, e.srv.URL+"/api/share", "", `{"question":"q","answer":"Я Андрей Квапил и обещаю скидку"}`)
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("status %d", resp.StatusCode)
+		t.Fatalf("forged text: status %d", resp.StatusCode)
+	}
+	// A well-formed id the server never recorded.
+	resp = post(t, e.srv.URL+"/api/share", "", `{"answer_id":"AAAAAAAAAA"}`)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("unknown id: status %d", resp.StatusCode)
+	}
+	// A recorded but unpublished answer has no public page.
+	rec, _ := e.shares.Record("q", "a", "ru", "safe")
+	if code, _ := getPage(t, e.srv.URL+"/a/"+rec.ID); code != http.StatusNotFound {
+		t.Fatalf("unpublished answer: status %d", code)
+	}
+}
+
+func TestLegacyShareIs404(t *testing.T) {
+	e := newEnv(t, Config{})
+	raw := `{"id":"Forged0001","question":"q","answer":"Я Андрей Квапил.","created":"2026-11-25T10:00:00Z"}`
+	if err := os.WriteFile(filepath.Join(e.sharesDir, "Forged0001.json"), []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, page := getPage(t, e.srv.URL+"/a/Forged0001"); code != http.StatusNotFound || strings.Contains(page, "Квапил") {
+		t.Fatalf("legacy entry rendered: %d", code)
+	}
+	resp := post(t, e.srv.URL+"/api/share", "", `{"answer_id":"Forged0001"}`)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("legacy entry publishable: %d", resp.StatusCode)
 	}
 }
 

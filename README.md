@@ -45,14 +45,18 @@ LLM_BASE_URL=http://127.0.0.1:8081 make run
 | `LLM_BASE_URL` | `http://127.0.0.1:8081` | OpenAI-compatible server (llama.cpp) |
 | `LLM_MODEL` | `gpt-oss-20b` | Model name |
 | `PERSONA_FILE` | `persona/chat-system.md` | System prompt |
-| `SHARE_DIR` | `./data` | Shared answers and `votes.json` |
+| `GUARD_BASE_URL` | empty | Llama Guard 3 on llama.cpp; empty = deterministic filter only |
+| `SHARE_DIR` | `./data` | Recorded and shared answers, `votes.json` |
 | `PUBLIC_URL` | from request | Absolute origin for share links and OG tags |
 | `TRUST_PROXY` | `true` | Use `X-Real-IP` / `X-Forwarded-For` for client IPs |
 | `SITE_DIR` | embedded | Serve the site from disk instead |
 | `CHAT_PER_HOUR`, `LLM_CONCURRENCY`, `LLM_QUEUE` | `20`, `2`, `16` | Limits |
+| `CHAT_DAILY_BUDGET` | `3000` | Global chat requests per UTC day |
 
 Reasoning from gpt-oss (a separate `reasoning_content`/`reasoning` field or
-inline harmony channels) is never streamed to the client.
+inline harmony channels) is never streamed to the client. Guardrails (input
+and output filters, the Llama Guard classifier, share integrity, `/metrics`)
+are described in `SPEC-site.md`.
 
 ## Deploy
 
