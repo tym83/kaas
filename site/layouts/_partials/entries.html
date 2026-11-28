@@ -1,5 +1,6 @@
 {{- /* Normalizes hugo.Data.activity into a list of dicts (oldest first).
-  English pages show what_en when present and fall back to what. "what_ru"
+  English pages show what_en / where_en when present and fall back to
+  what / where. "what_ru"
   keeps the Russian text for language-independent counters. Site-internal
   links get the page language prefix. */ -}}
 {{- $en := eq site.Language.Lang "en" }}
@@ -17,7 +18,8 @@
   {{- $author := .author | default "kvaps" }}
   {{- $whatRU := .what | default "" }}
   {{- $what := $whatRU }}
-  {{- if $en }}{{ $what = .what_en | default $whatRU }}{{ end }}
+  {{- $where := .where | default "" }}
+  {{- if $en }}{{ $what = .what_en | default $whatRU }}{{ $where = .where_en | default $where }}{{ end }}
   {{- $link := .link | default "" }}
   {{- if strings.HasPrefix $link "/" }}{{ $link = $link | relLangURL }}{{ end }}
   {{- $t := time.AsTime .ts }}
@@ -48,12 +50,12 @@
       {{- else }}{{ $gh = "commit" }}{{ end }}
     {{- end }}{{ end }}{{ end }}
   {{- end }}
-  {{- $text := lower (delimit (slice $what (.where | default "") $cat $author $ch) " ") }}
+  {{- $text := lower (delimit (slice $what $where $cat $author $ch) " ") }}
   {{- $out = $out | append (dict
     "id" (.id | default (printf "%d" $t.Unix))
     "t" $t "day" ($t.Format "2006-01-02") "unix" $t.Unix
     "channel" $ch "author" $author "category" $cat
-    "where" (.where | default "") "what" $what
+    "where" $where "what" $what
     "result" (.result | default "") "link" $link "what_ru" $whatRU
     "seed" $seed "mood" (.mood | default dict)
     "alert" $alert "alertN" $alertN "gh" $gh "ref" $ref "text" $text "milestone" (.milestone | default "")) }}
