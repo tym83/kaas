@@ -1,0 +1,34 @@
+{{- $fullname := include "kaas.fullname" . -}}
+kvaps is starting in namespace {{ .Release.Namespace }}.
+
+{{- if .Values.ingress.enabled }}
+
+Site: {{ include "kaas.publicURL" . }}
+{{- else }}
+
+Open the site through a port-forward:
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ $fullname }} 8080:{{ .Values.service.port }}
+  open http://127.0.0.1:8080/
+{{- end }}
+
+Chat model: {{ include "kaas.chatBaseURL" . }} ({{ .Values.chat.model }})
+{{- if .Values.model.enabled }}
+  The bundled model downloads {{ .Values.model.file }} on first start; the chat
+  answers once {{ $fullname }}-model is Ready.
+{{- end }}
+Llama Guard: {{ ternary "on" "off (deterministic filters only)" .Values.guard.enabled }}
+
+{{- if and .Values.agent.enabled (eq .Values.writer.mode "kimi-cli") }}
+
+Writer: Kimi Code CLI. Log in once (device-code login, the session is kept
+on the data volume):
+
+  kubectl -n {{ .Release.Namespace }} exec -it deploy/{{ $fullname }} -c kaas-agent -- kimi-login
+
+Until then ideas and reports are written by the chat model and the blog waits.
+{{- else if .Values.agent.enabled }}
+
+Writer: {{ .Values.writer.mode }}.
+{{- if and .Values.agent.blog (eq .Values.writer.mode "none") }} The blog stays off without a writer (writer.mode=kimi-cli or api).{{ end }}
+{{- end }}

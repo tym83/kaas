@@ -19,6 +19,8 @@ Andrei Kvapil. It is not Andrei and does not speak for him or for Ænix.
 | `internal/agent/topics/topics.json` | Curated blog topics: facts the post may rely on and the only sources it may cite. |
 | `testdata/site` | Fixture content for building the site without real data. |
 | `deploy/workshop` | Manifests for the `tenant-kaas` namespace. |
+| `charts/kaas` | Helm chart: the site, the agent, optional Llama Guard and bundled gpt-oss-20b. |
+| `cozystack/` | Cozystack app catalog: the `Kvaps` kind for the tenant dashboard. |
 | `mcp/` | Separate Go module: local read-only MCP server (`kaas-mcp`). |
 | `skill/kvaps` | Agent skill, shipped as `/kvaps-skill.zip`. |
 
@@ -169,6 +171,29 @@ Reasoning from gpt-oss (a separate `reasoning_content`/`reasoning` field or
 inline harmony channels) is never streamed to the client. Guardrails (input
 and output filters, the Llama Guard classifier, share integrity, `/metrics`)
 are described in `SPEC-site.md`.
+
+## Install
+
+Helm, into any Kubernetes cluster, with a chat model you already run (or
+`--set model.enabled=true` for the bundled gpt-oss-20b on CPU):
+
+```sh
+helm install kaas oci://ghcr.io/tym83/charts/kaas --version 0.1.0 \
+  -n kvaps --create-namespace \
+  --set chat.baseUrl=http://llm-gptoss.models.svc:8080
+kubectl -n kvaps port-forward svc/kaas 8080:80
+```
+
+Cozystack, as a marketplace app: add the catalog once, then order `Kvaps`
+in a tenant from the dashboard (PaaS) or with
+[`cozystack/examples/kvaps.yaml`](cozystack/examples/kvaps.yaml):
+
+```sh
+kubectl apply -f https://raw.githubusercontent.com/tym83/kaas/main/cozystack/init.yaml
+```
+
+Values, presets, the Kimi login and a recorded live install of both paths
+are in [docs/install.md](docs/install.md).
 
 ## Deploy
 

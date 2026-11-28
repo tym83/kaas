@@ -1,0 +1,7 @@
+# External chat model, no guard, no agent, ingress off (port-forward).
+chat:
+  baseUrl: http://llm-gptoss.models.svc:8080
+guard:
+  enabled: false
+agent:
+  enabled: false

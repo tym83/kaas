@@ -1,0 +1,156 @@
+{{- /*
+  llama.cpp servers: the Llama Guard classifier (guard) and the bundled chat
+  model (model). Both download one pinned file at one commit into their
+  volume and verify its sha256 before the server starts.
+*/}}
+{{- $root := . }}
+{{- $fullname := include "kaas.fullname" . }}
+{{- range $component := list "guard" "model" }}
+{{- $v := index $root.Values $component }}
+{{- if $v.enabled }}
+{{- $name := printf "%s-%s" $fullname $component }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "kaas.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with $v.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $v.persistence.size }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "kaas.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "kaas.selectorLabels" (list $root $component) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kaas.selectorLabels" (list $root $component) | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with $root.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- include "kaas.podSecurityContext" 1000 | nindent 8 }}
+      initContainers:
+        - name: fetch
+          image: {{ include "kaas.image" $root.Values.fetchImage }}
+          env:
+            - name: MODEL_URL
+              value: {{ $v.url | quote }}
+            - name: MODEL_SHA256
+              value: {{ $v.sha256 | quote }}
+            - name: MODEL_FILE
+              value: /models/{{ $v.file }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              if [ -f "$MODEL_FILE" ] && echo "$MODEL_SHA256  $MODEL_FILE" | sha256sum -c -s; then
+                echo "model present"; exit 0
+              fi
+              curl -fsSL --retry 5 -o "$MODEL_FILE.part" "$MODEL_URL"
+              echo "$MODEL_SHA256  $MODEL_FILE.part" | sha256sum -c
+              mv "$MODEL_FILE.part" "$MODEL_FILE"
+          securityContext:
+            {{- include "kaas.containerSecurityContext" $root | nindent 12 }}
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      containers:
+        - name: llama
+          image: {{ include "kaas.image" $v.image }}
+          {{- include "kaas.pullPolicy" $root | nindent 10 }}
+          args:
+            - -m
+            - /models/{{ $v.file }}
+            {{- range $v.args }}
+            - {{ . | quote }}
+            {{- end }}
+            - --threads
+            - {{ $v.threads | quote }}
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8080"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 60
+          resources:
+            {{- toYaml $v.resources | nindent 12 }}
+          securityContext:
+            {{- include "kaas.containerSecurityContext" $root | nindent 12 }}
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: {{ $name }}
+        - name: tmp
+          emptyDir: {}
+      {{- with $v.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $v.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $v.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "kaas.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+spec:
+  selector:
+    {{- include "kaas.selectorLabels" (list $root $component) | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+{{- end }}
+{{- end }}

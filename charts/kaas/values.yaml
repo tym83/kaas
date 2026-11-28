@@ -1,0 +1,200 @@
+# kaas: the public site of the virtual kvaps (kaas-site) with the agent
+# sidecar (kaas-agent) in one pod, plus optional llama.cpp servers for the
+# Llama Guard classifier and the chat model.
+
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  # The site server: both binaries, hugo and the site sources (distroless).
+  site:
+    repository: ghcr.io/tym83/kaas-site
+    tag: latest
+    # sha256:... pins the image; takes precedence over the tag.
+    digest: ""
+  # The agent sidecar (Debian slim, carries what the Kimi Code CLI needs).
+  # Build both from the same commit: pin the same sha-<short> tag on both.
+  agent:
+    repository: ghcr.io/tym83/kaas-agent
+    tag: latest
+    digest: ""
+  # Empty: Kubernetes decides (Always for :latest, IfNotPresent otherwise).
+  pullPolicy: ""
+
+imagePullSecrets: []
+
+# Absolute origin for share links and OG tags, e.g. https://kvaps.example.com.
+# Empty: https://<ingress.host> when the ingress is on, otherwise taken from
+# each request.
+publicURL: ""
+# Use X-Real-IP / X-Forwarded-For for client IPs (rate limits). Keep true
+# behind an ingress controller.
+trustProxy: true
+
+# The chat model: an OpenAI-compatible server (llama.cpp, vLLM, ...).
+chat:
+  # Base URL of the model, e.g. http://llm-gptoss.models.svc:8080. Required
+  # unless model.enabled is true (then it points at the bundled server).
+  baseUrl: ""
+  model: gpt-oss-20b
+  # Global chat requests per UTC day.
+  dailyBudget: 3000
+  # Chat requests per client IP per hour.
+  perHour: 20
+  # Concurrent requests to the model and the queue in front of it.
+  concurrency: 2
+  queue: 16
+
+# Bundled chat model: gpt-oss-20b on llama.cpp, CPU only. Off by default: it
+# needs about 13 GiB of RAM and a 40 GiB volume. The weights are pinned to
+# one file at one commit and verified by sha256 before the server starts.
+model:
+  enabled: false
+  image:
+    repository: ghcr.io/ggml-org/llama.cpp
+    tag: server
+    digest: sha256:472fde764c6c0d48d76f6563aeef68fedb7bb3514b2e2b5b71997cae26412ccb
+  file: gpt-oss-20b-MXFP4.gguf
+  url: https://huggingface.co/ggml-org/gpt-oss-20b-GGUF/resolve/41e8a94d15d62070b36cf4553a0250717ecf46b8/gpt-oss-20b-MXFP4.gguf
+  sha256: 27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901
+  args: ["--jinja", "-c", "65536", "-np", "2"]
+  threads: 8
+  persistence:
+    size: 40Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 800m
+      memory: 512Mi
+    limits:
+      cpu: "8"
+      memory: 16Gi
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# Llama Guard 3 1B on llama.cpp (CPU): the safety classifier the chat server
+# asks before and after the main model. Off: only the deterministic filters.
+guard:
+  enabled: true
+  image:
+    repository: ghcr.io/ggml-org/llama.cpp
+    tag: server
+    digest: sha256:472fde764c6c0d48d76f6563aeef68fedb7bb3514b2e2b5b71997cae26412ccb
+  file: Llama-Guard-3-1B.Q8_0.gguf
+  url: https://huggingface.co/QuantFactory/Llama-Guard-3-1B-GGUF/resolve/7e32a26b3d189c7dd17a733704f78910ab1709de/Llama-Guard-3-1B.Q8_0.gguf
+  sha256: 2df9246929782b6a2b6944c27d1180bb6f563db44bdfa1efd69f80f1e6997ce1
+  args: ["-c", "8192", "-np", "2"]
+  threads: 4
+  persistence:
+    size: 4Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 400m
+      memory: 128Mi
+    limits:
+      cpu: "4"
+      memory: 4Gi
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# Downloads the pinned weights into the model volumes.
+fetchImage:
+  repository: curlimages/curl
+  tag: 8.11.1
+  digest: ""
+
+# The agent: log entries, startup ideas, reports and blog posts written into
+# the site overlay. It never posts outside the site.
+agent:
+  enabled: true
+  # Short deep-dive blog posts, about twice a week. Needs a writer.
+  blog: false
+  # Watch every public repository of this GitHub org (anonymous API).
+  githubOrg: ""
+  # Watched repositories when githubOrg is empty (owner/name, comma-separated).
+  # Empty: the agent's built-in default.
+  githubRepos: ""
+  timezone: Europe/Prague
+  # Extra comma-separated terms the output gates reject.
+  bannedTerms: ""
+  # Whose commits, PRs and releases count as kvaps' work. Empty: built-in.
+  driftEmail: ""
+  driftLogin: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+# The model for long texts (ideas, reports, posts).
+writer:
+  # none: the chat model writes everything (the blog stays off).
+  # kimi-cli: the Kimi Code CLI logged in once with kimi-login (see NOTES).
+  # api: an OpenAI-compatible API with a key from an existing Secret.
+  mode: none
+  kimiTimeout: 10m
+  api:
+    baseUrl: ""
+    model: kimi-for-coding
+    existingSecret: ""
+    existingSecretKey: api-key
+
+# System prompt of the chat. Empty existingConfigMap: a ConfigMap built from
+# files/chat-system.md in this chart.
+persona:
+  existingConfigMap: ""
+  key: chat-system.md
+
+site:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 96Mi
+    limits:
+      cpu: "1"
+      # hugo runs in this container on every rebuild
+      memory: 512Mi
+
+# /data: shared answers, votes, the agent's overlay and state, the Kimi login.
+persistence:
+  enabled: true
+  existingClaim: ""
+  storageClass: ""
+  accessModes: [ReadWriteOnce]
+  size: 1Gi
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  host: ""
+  annotations:
+    # Chat answers are streamed (SSE): no buffering, long reads.
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+  tls:
+    enabled: false
+    # Empty: <fullname>-tls.
+    secretName: ""
+    # Adds cert-manager.io/cluster-issuer, e.g. letsencrypt-prod.
+    clusterIssuer: ""
+
+# NetworkPolicies: the site accepts traffic only on its HTTP port, the model
+# servers only from the site pod. Egress stays open (GitHub API, the writer,
+# Hugging Face downloads).
+networkPolicy:
+  enabled: false
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

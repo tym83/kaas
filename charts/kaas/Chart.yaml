@@ -1,0 +1,17 @@
+apiVersion: v2
+name: kaas
+description: The virtual kvaps - a site with a chat, blog, startup ideas, skill and MCP, kept alive by an agent
+type: application
+version: 0.1.0
+appVersion: "latest"
+home: https://github.com/tym83/kaas
+sources:
+  - https://github.com/tym83/kaas
+icon: https://raw.githubusercontent.com/tym83/kaas/main/site/static/img/kvaps-avatar.jpg
+keywords:
+  - kvaps
+  - llm
+  - chat
+  - llama.cpp
+annotations:
+  artifacthub.io/license: Apache-2.0

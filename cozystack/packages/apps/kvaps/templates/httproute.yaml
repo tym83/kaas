@@ -1,0 +1,20 @@
+{{- $gateway := .Values._namespace.gateway | default "" }}
+{{- if $gateway }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  # Attaches to whichever listener of the tenant Gateway matches the host.
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: cozystack
+      namespace: {{ $gateway }}
+  hostnames:
+    - {{ include "kvaps.host" . | quote }}
+  rules:
+    - backendRefs:
+        - name: {{ .Release.Name }}
+          port: 80
+{{- end }}

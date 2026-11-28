@@ -1,0 +1,7 @@
+# Bundled gpt-oss-20b and Llama Guard, NetworkPolicies on.
+model:
+  enabled: true
+  persistence:
+    storageClass: local
+networkPolicy:
+  enabled: true

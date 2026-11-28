@@ -1,0 +1,211 @@
+{{- $fullname := include "kaas.fullname" . }}
+{{- $chatURL := include "kaas.chatBaseURL" . }}
+{{- $mode := .Values.writer.mode }}
+{{- if not (has $mode (list "none" "kimi-cli" "api")) }}
+{{- fail (printf "writer.mode must be none, kimi-cli or api, got %q" $mode) }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "kaas.labels" . | nindent 4 }}
+    app.kubernetes.io/component: site
+spec:
+  replicas: 1
+  # RWO volume: the old pod must release it before the new one starts.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "kaas.selectorLabels" (list . "site") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kaas.selectorLabels" (list . "site") | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        {{- if not .Values.persona.existingConfigMap }}
+        checksum/persona: {{ .Files.Get "files/chat-system.md" | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- include "kaas.podSecurityContext" 65532 | nindent 8 }}
+      containers:
+        - name: kaas-site
+          image: {{ include "kaas.image" .Values.image.site }}
+          {{- include "kaas.pullPolicy" . | nindent 10 }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: LLM_BASE_URL
+              value: {{ $chatURL | quote }}
+            - name: LLM_MODEL
+              value: {{ .Values.chat.model | quote }}
+            {{- if .Values.guard.enabled }}
+            - name: GUARD_BASE_URL
+              value: {{ printf "http://%s-guard:8080" $fullname | quote }}
+            {{- end }}
+            - name: CHAT_DAILY_BUDGET
+              value: {{ .Values.chat.dailyBudget | quote }}
+            - name: CHAT_PER_HOUR
+              value: {{ .Values.chat.perHour | quote }}
+            - name: LLM_CONCURRENCY
+              value: {{ .Values.chat.concurrency | quote }}
+            - name: LLM_QUEUE
+              value: {{ .Values.chat.queue | quote }}
+            - name: TRUST_PROXY
+              value: {{ .Values.trustProxy | quote }}
+            - name: PERSONA_FILE
+              value: /persona/{{ .Values.persona.key }}
+            - name: SHARE_DIR
+              value: /data
+            {{- with include "kaas.publicURL" . }}
+            - name: PUBLIC_URL
+              value: {{ . | quote }}
+            {{- end }}
+            # Rebuild the site in the pod from the baked-in sources plus the
+            # agent's overlay; the embedded build is served until then.
+            - name: SITE_SRC
+              value: /srv/site
+            - name: SITE_OVERLAY
+              value: /data/overlay
+            - name: SITE_BUILD_DIR
+              value: /tmp/site
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.site.resources | nindent 12 }}
+          securityContext:
+            {{- include "kaas.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: persona
+              mountPath: /persona
+              readOnly: true
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+        {{- if .Values.agent.enabled }}
+        # The virtual kvaps: writes log entries, ideas, reports and posts
+        # into /data/overlay; the site container picks them up.
+        - name: kaas-agent
+          image: {{ include "kaas.image" .Values.image.agent }}
+          {{- include "kaas.pullPolicy" . | nindent 10 }}
+          env:
+            - name: LLM_BASE_URL
+              value: {{ $chatURL | quote }}
+            - name: LLM_MODEL
+              value: {{ .Values.chat.model | quote }}
+            - name: TZ
+              value: {{ .Values.agent.timezone | quote }}
+            {{- with .Values.agent.githubOrg }}
+            - name: GITHUB_ORG
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.agent.githubRepos }}
+            - name: GITHUB_REPOS
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.agent.bannedTerms }}
+            - name: BANNED_TERMS
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.agent.driftEmail }}
+            - name: DRIFT_EMAIL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.agent.driftLogin }}
+            - name: DRIFT_LOGIN
+              value: {{ . | quote }}
+            {{- end }}
+            - name: DATA_DIR
+              value: /data
+            - name: SITE_SRC
+              value: /srv/site
+            - name: AGENT_BLOG
+              value: {{ ternary "on" "off" (and .Values.agent.blog (ne $mode "none")) | quote }}
+            {{- if eq $mode "kimi-cli" }}
+            # Log in once: kubectl exec -it deploy/{{ $fullname }} -c kaas-agent -- kimi-login
+            - name: WRITER_MODE
+              value: kimi-cli
+            - name: KIMI_CODE_HOME
+              value: /data/kimi
+            - name: KIMI_TIMEOUT
+              value: {{ .Values.writer.kimiTimeout | quote }}
+            {{- else if eq $mode "api" }}
+            - name: WRITER_MODE
+              value: api
+            - name: WRITER_BASE_URL
+              value: {{ required "writer.api.baseUrl is required when writer.mode is api" .Values.writer.api.baseUrl | quote }}
+            - name: WRITER_MODEL
+              value: {{ .Values.writer.api.model | quote }}
+            - name: WRITER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "writer.api.existingSecret is required when writer.mode is api" .Values.writer.api.existingSecret }}
+                  key: {{ .Values.writer.api.existingSecretKey }}
+            {{- else }}
+            # No writer: WRITER_MODE=api without WRITER_BASE_URL leaves the
+            # long texts to the chat model.
+            - name: WRITER_MODE
+              value: api
+            {{- end }}
+          resources:
+            {{- toYaml .Values.agent.resources | nindent 12 }}
+          securityContext:
+            {{- include "kaas.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: agent-tmp
+              mountPath: /tmp
+        {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: agent-tmp
+          emptyDir:
+            sizeLimit: 512Mi
+        - name: persona
+          configMap:
+            name: {{ include "kaas.personaConfigMap" . }}
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.existingClaim | default (printf "%s-data" $fullname) }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

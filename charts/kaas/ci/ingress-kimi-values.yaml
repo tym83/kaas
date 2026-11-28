@@ -1,0 +1,23 @@
+# Public install: ingress with cert-manager TLS, Kimi Code CLI writer, blog on.
+image:
+  site:
+    tag: sha-0198ac8
+  agent:
+    tag: sha-0198ac8
+chat:
+  baseUrl: http://llm-gptoss.models.svc:8080
+publicURL: https://kvaps.example.com
+ingress:
+  enabled: true
+  className: nginx
+  host: kvaps.example.com
+  tls:
+    enabled: true
+    clusterIssuer: letsencrypt-prod
+agent:
+  blog: true
+  githubOrg: kvaps-lab
+writer:
+  mode: kimi-cli
+networkPolicy:
+  enabled: true
