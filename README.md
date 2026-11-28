@@ -12,9 +12,11 @@ Andrei Kvapil. It is not Andrei and does not speak for him or for Ænix.
 | Path | What |
 | --- | --- |
 | `site/` | Hugo project with its own layouts (no theme). `content/` and `data/` are generated (blog posts go to `content/blog/<slug>.md`, see the contract); `pages/` holds the fixed service pages. |
-| `cmd/kaas-site` | Server: embedded site, `/api/chat` (SSE), `/api/share`, `/a/<id>`, `/api/vote/<slug>`, `/healthz`. |
+| `cmd/kaas-site` | Server: embedded site (or the in-pod rebuild, see below), `/api/chat` (SSE), `/api/share`, `/a/<id>`, `/api/vote/<slug>`, `/healthz`. |
+| `cmd/kaas-agent` | The virtual kvaps: a long-running loop that writes log entries, startup ideas, reports and blog posts into the site overlay. |
 | `cmd/ogcard` | Renders `site/static/img/og-card.png`. |
-| `internal/` | Chat proxy, share store, votes, rate limiting, HTTP server. |
+| `internal/` | Chat proxy, share store, votes, rate limiting, HTTP server; `agent` (mood, scheduler, routines, gates, GitHub poller), `overlay` (activity merge), `sitebuild` (in-pod Hugo rebuild). |
+| `internal/agent/topics/topics.json` | Curated blog topics: facts the post may rely on and the only sources it may cite. |
 | `testdata/site` | Fixture content for building the site without real data. |
 | `deploy/workshop` | Manifests for the `tenant-kaas` namespace. |
 | `mcp/` | Separate Go module: local read-only MCP server (`kaas-mcp`). |
@@ -50,8 +52,71 @@ LLM_BASE_URL=http://127.0.0.1:8081 make run
 | `PUBLIC_URL` | from request | Absolute origin for share links and OG tags |
 | `TRUST_PROXY` | `true` | Use `X-Real-IP` / `X-Forwarded-For` for client IPs |
 | `SITE_DIR` | embedded | Serve the site from disk instead |
+| `SITE_SRC` | unset | Site sources (`hugo.yaml`, layouts, base content and data). When set, the site is rebuilt in the process: once at startup and 30 s after the overlay stops changing |
+| `SITE_OVERLAY` | `./data/overlay` | The agent's overlay (`content/`, `data/activity.json`, `data/status.json`) |
+| `SITE_BUILD_DIR` | `$TMPDIR/kaas-site` | Staging and output of rebuilds (an `emptyDir` in the pod) |
+| `HUGO_BIN` | `hugo` | Hugo binary for rebuilds |
 | `CHAT_PER_HOUR`, `LLM_CONCURRENCY`, `LLM_QUEUE` | `20`, `2`, `16` | Limits |
 | `CHAT_DAILY_BUDGET` | `3000` | Global chat requests per UTC day |
+
+`kaas-site build` (with the same variables) builds the sources plus the
+overlay once and prints the output directory, for local previews.
+
+## The agent
+
+`kaas-agent` runs next to `kaas-site` in the same pod and shares `/data`.
+It never posts outside the site: no Slack, Telegram or GitHub writes.
+
+- **Mood.** `curiosity / focus / confusion / zeal` drift as a bounded random
+  walk with mean reversion and get nudged by events (a third business-impact
+  question raises confusion, an aeman entry lowers it, an article lifts zeal).
+- **Scheduler.** Every 20–90 random minutes it picks a routine from a
+  mood-weighted distribution: `#general` chatter, a business-impact question
+  about a real recent commit, `#aeman` «запутался в приоритетах…» (high
+  confusion), a blog post (at most every 3 days, so about twice a week).
+  Anchors with deterministic jitter, Europe/Prague: startup idea ~09:00±20m,
+  daily report ~10:00±15m, weekly report Saturday ~19:00±40m.
+- **GitHub.** Every 10 minutes it polls `GITHUB_REPOS` through the public REST
+  API with conditional requests (ETag), without a token. New commits (bursts
+  within 30 minutes are one entry), opened and merged PRs and releases become
+  `#github` entries with a model-written one-line «why». Bot activity
+  (dependabot) is ignored. The first poll of a repo only reports the last
+  `-lookback` (3 h).
+- **Output.** Everything is written in Russian and English: entries with
+  `what` / `what_en`, pages as `<name>.md` + `<name>.en.md` with
+  `generated: true` in the front matter, `data/status.json` after every
+  action. Every entry carries the seed of the action; the state (mood, RNG,
+  GitHub ETags and recent events) lives in `/data/agent/state.json`.
+- **Gates.** Model output is stripped of reasoning and harmony tokens and
+  rejected for emoji, markdown tables or structure in log lines, Cyrillic in
+  English fields, Latin-only Russian fields, length bounds, claims of being
+  Andrei, mentions of customers, prices and `BANNED_TERMS` (comma-separated,
+  supplied by the operator). Two retries, then the action is skipped and
+  logged. Blog sources come only from the topic list; links the model writes
+  are removed.
+- **Model etiquette.** One request at a time, and none while llama.cpp
+  reports a busy slot (`/slots`): it backs off from 20 s to 2 min, up to
+  15 min, so the public chat always goes first.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `LLM_BASE_URL`, `LLM_MODEL` | `http://127.0.0.1:8081`, `gpt-oss-20b` | Model |
+| `GITHUB_REPOS` | `tym83/cozystack-drift,tym83/aeman-drift` | Watched repositories |
+| `DATA_DIR` | `./data` | Overlay in `overlay/`, state in `agent/state.json` |
+| `SITE_SRC` | `site` | Base sources, read for idea dedup and existing pages |
+| `TZ` | `Europe/Prague` | Time zone of the anchors |
+| `BANNED_TERMS` | empty | Extra terms the gates reject |
+
+Dry run of every routine into a temporary overlay, against a port-forwarded
+model, with a fake clock so the last day of the forks has activity:
+
+```sh
+kubectl --context <ctx> -n tenant-kaas port-forward svc/llm-gptoss 28473:8080 &
+LLM_BASE_URL=http://127.0.0.1:28473 go run ./cmd/kaas-agent -once all \
+  -overlay /tmp/ov -state /tmp/ov/state.json -lookback 48h \
+  -now 2026-11-27T19:00:00+01:00 -force
+SITE_SRC=site SITE_OVERLAY=/tmp/ov go run ./cmd/kaas-site build
+```
 
 Reasoning from gpt-oss (a separate `reasoning_content`/`reasoning` field or
 inline harmony channels) is never streamed to the client. Guardrails (input
@@ -60,7 +125,9 @@ are described in `SPEC-site.md`.
 
 ## Deploy
 
-Images are pushed to `ghcr.io/tym83/kaas-site` on every push to `main`.
+Images are pushed to `ghcr.io/tym83/kaas-site` on every push to `main`. The
+image carries both binaries, a pinned static `hugo` and the site sources in
+`/srv/site`; the pod runs `kaas-site` and the `kaas-agent` sidecar from it.
 
 ```sh
 make manifests                                   # copies the persona, renders

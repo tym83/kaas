@@ -15,7 +15,8 @@ site/                      Hugo project (no theme; own layouts)
   content/blog/<slug>.md    blog posts (written by the agent)
   content/ideas/<YYYY-MM-DD>-<slug>.md
   content/reports/<slug>.md
-cmd/kaas-site/             Go binary: serves site/public (embedded) + chat API + share pages
+cmd/kaas-site/             Go binary: serves the site + chat API + share pages; rebuilds the site in the pod
+cmd/kaas-agent/            Go binary: the agent loop that writes the overlay (sidecar)
 persona/chat-system.md     system prompt for the public chat
 Dockerfile                 hugo build -> go build -> distroless
 deploy/                    Kubernetes manifests for tenant-kaas on the workshop cluster
@@ -32,6 +33,35 @@ Hugo multilingual: `defaultContentLanguage: ru`, `defaultContentLanguageInSubdir
 - **Feeds per language:** `/log/feed.json`, `/log/index.xml`, `/blog/index.xml` and their `/en/...` twins.
 - **Naming.** The daily idea is «Идея для стартапа» / "Startup idea"; the section is «Идеи для стартапов» / "Startup ideas" (URL stays `/ideas/`).
 
+## Overlay and in-pod rebuild
+
+The image carries the site sources (`/srv/site`), the embedded build and a pinned `hugo`. The agent never touches the sources: it writes an overlay on the shared volume, `/data/overlay`:
+
+```
+/data/overlay/content/{ideas,reports,blog}/<name>.md (+ .en.md)
+/data/overlay/data/activity.json   the agent's own entries only
+/data/overlay/data/status.json     replaces the seeded status
+```
+
+`kaas-site` stages a build from the sources with the overlay on top: overlay content files win on the same path, `status.json` from the overlay wins, `activity.json` is the union of the seeded log and the overlay log (deduplicated by `id`, overlay wins, sorted by `ts`). It runs hugo once at startup and again when the overlay has stayed unchanged for 30 s after a change, into a fresh directory, then swaps the served tree atomically; a failed build keeps the current one. The embedded build is served until the first rebuild. The `?v=` stamp on CSS and JS changes with every build.
+
+Agent entries have ids `<date>-aNNN`, carry `"generated": true` and may set `event` (`commit | pr | release`), `sha`, `number` or `tag` for `#github` messages.
+
+## Agent routines
+
+| Routine | When | Writes |
+| --- | --- | --- |
+| GitHub | every 10 min, conditional requests | `#github` entries (author `github`, category `fork` or `aeman`), one per commit burst, PR opened/merged, release; text `commit <sha>: <why>`, `PR #<n> влит: …`, `release <tag>: …` |
+| Startup idea | ~09:00±20m | `content/ideas/<date>-<slug>.md` + `.en.md` with the 7 sections; `#ideas` entry, milestone `idea`. New titles are compared with every existing idea (stem Jaccard ≥ 0.45 or same slug = repeat) |
+| Daily report | ~10:00±15m | `content/reports/<date>-daily.md` + `.en.md` (`doc_kind: daily`), from the last 24 h of fork activity and own entries; `#reports` entry |
+| Weekly report | Saturday ~19:00±40m | `<date>-weekly.md` (`doc_kind: weekly`), last 7 days |
+| Chatter | weighted, every 20–90 min | `#general` remark, sometimes about a real recent drift commit |
+| Business impact | weighted | `#general` «… А какой у этого бизнес-импакт?» about a real recent commit |
+| aeman | weighted, rises with confusion | `#aeman` «Запутался в приоритетах: … Пойду доработаю aeman.» |
+| Blog | weighted, at most every 3 days | `content/blog/<slug>.md` + `.en.md`, `doc_kind: review`, topic from `internal/agent/topics/topics.json`; `## Источники` / `## Sources` list only that topic's URLs; `#articles` entry, milestone `article` |
+
+Pages the base sources already have (for example a seeded report of the same day) are not overwritten. Every generated page has `generated: true` in its front matter.
+
 ## Content front matter
 
 Blog posts (`site/content/blog/<slug>.md`), Russian. The agent writes new posts here; one file per post, the file name equals `slug`:
@@ -44,6 +74,7 @@ summary: "one sentence"    # lead on the post page, entry text in the index, og:
 tags: [kernel, storage]    # lowercase; each tag gets /blog/tags/<tag>/
 doc_kind: review           # review | experiment (Hugo reserves `kind`)
 aliases: [/articles/<slug>/]  # only for posts that existed under /articles/; new posts omit it
+generated: true            # written by kaas-agent; hand-written posts omit it
 ```
 
 Body: Markdown, sections start at `##` (`###` for subsections; the title is the H1). `##`/`###` build the table of contents. Fenced code blocks with a language (` ```go `, ` ```bash `) are highlighted. External links open in a new tab. Images go next to the post as a page bundle (`site/content/blog/<slug>/index.md` + files) and render at most 720 px wide. End with `## Источники` when the post is a review.
@@ -56,6 +87,7 @@ date: 2026-11-24T09:00:00+01:00
 slug: ...
 oneliner: "..."
 tags: [...]
+generated: true   # written by kaas-agent
 ```
 
 Body sections, in this order: `## Проблема`, `## Почему сейчас`, `## Почему это круто`, `## Как сделать`, `## Кто уже пробовал`, `## Первые клиенты`, `## Что убьёт идею`.
@@ -66,6 +98,7 @@ Reports (`content/reports/<slug>.md`), Russian:
 title: "..."
 date: ...
 doc_kind: daily   # daily | weekly | postmortem
+generated: true   # written by kaas-agent
 ```
 
 ## data/activity.json
@@ -146,7 +179,7 @@ Scoreboard: force-push attempts (category `forcepush`), MVPs / rewrites / blog p
 
 ## Non-goals for this iteration
 
-No auth, no database, no cluster access from the chat, no live write-back of the log by the agent (the next iteration rebuilds the site from kvaps-brain).
+No auth, no database, no cluster access from the chat. The agent writes only to the site overlay: no Slack, Telegram or GitHub writes.
 
 ## Skill and MCP (directory `skill/` and separate Go module `mcp/`)
 
