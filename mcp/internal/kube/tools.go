@@ -125,7 +125,7 @@ type EtcdInput struct {
 // LinstorInput is the input of linstor_status.
 type LinstorInput struct {
 	Context   string `json:"context,omitempty" jsonschema:"kubeconfig context; only needed when the server was started without --context"`
-	Namespace string `json:"namespace,omitempty" jsonschema:"namespace of the LINSTOR controller, default piraeus-datastore (Cozystack: cozy-linstor)"`
+	Namespace string `json:"namespace,omitempty" jsonschema:"namespace of the LINSTOR controller, auto: piraeus-datastore, then cozy-linstor"`
 	Target    string `json:"target,omitempty" jsonschema:"controller pod or type/name, default deploy/linstor-controller"`
 	Container string `json:"container,omitempty" jsonschema:"container in the pod"`
 	Command   string `json:"command" jsonschema:"one of: resource_list (r l), volume_list (v l), node_list (n l)"`
@@ -588,12 +588,42 @@ func (s *Service) EtcdStatus(ctx context.Context, in EtcdInput) (string, error) 
 }
 
 // LinstorStatus runs linstor_status.
+// linstorNamespaces are tried in order when the caller does not name the
+// controller namespace: upstream Piraeus first, then Cozystack.
+var linstorNamespaces = []string{defaultLinstorNamespace, "cozy-linstor"}
+
+// LinstorStatus runs a read-only linstor command in the controller pod,
+// finding the controller namespace when the caller does not name it.
 func (s *Service) LinstorStatus(ctx context.Context, in LinstorInput) (string, error) {
+	if in.Namespace != "" {
+		return s.linstorStatusIn(ctx, in)
+	}
+	var lastErr error
+	for _, ns := range linstorNamespaces {
+		in.Namespace = ns
+		out, err := s.linstorStatusIn(ctx, in)
+		if err == nil {
+			return out, nil
+		}
+		lastErr = err
+		if !isNotFound(err) {
+			return "", err
+		}
+	}
+	return "", fmt.Errorf("LINSTOR controller not found in %v; pass namespace explicitly: %w", linstorNamespaces, lastErr)
+}
+
+func (s *Service) linstorStatusIn(ctx context.Context, in LinstorInput) (string, error) {
 	argv, err := s.LinstorArgs(in)
 	if err != nil {
 		return "", err
 	}
 	return s.RunKubectl(ctx, argv, false)
+}
+
+func isNotFound(err error) bool {
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "notfound") || strings.Contains(msg, "not found")
 }
 
 func or(v, def string) string {
