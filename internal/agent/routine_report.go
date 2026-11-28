@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -15,7 +16,7 @@ var ruMonthsGen = []string{"января", "февраля", "марта", "ап
 // report may use.
 type reportFacts struct {
 	text    string
-	links   map[string]bool
+	links   []reportLink
 	commits map[string]int
 	ideas   int
 	posts   int
@@ -23,7 +24,7 @@ type reportFacts struct {
 }
 
 func (a *Agent) collectFacts(since time.Time) reportFacts {
-	f := reportFacts{links: map[string]bool{}, commits: map[string]int{}}
+	f := reportFacts{commits: map[string]int{}}
 	var b strings.Builder
 	byRepo := map[string][]GHEvent{}
 	for _, e := range a.st.GitHub.Since(since) {
@@ -77,12 +78,10 @@ func (a *Agent) collectFacts(since time.Time) reportFacts {
 			f.biz++
 		}
 		own++
-		fmt.Fprintf(&b, "- %s %s", e.Channel, e.What)
+		fmt.Fprintf(&b, "- %s %s\n", e.Channel, e.What)
 		if e.Link != "" {
-			fmt.Fprintf(&b, " (link: %s)", e.Link)
-			f.links[e.Link] = true
+			f.links = append(f.links, a.linkFor(e))
 		}
-		b.WriteString("\n")
 	}
 	if own == 0 {
 		b.WriteString("- none\n")
@@ -91,10 +90,56 @@ func (a *Agent) collectFacts(since time.Time) reportFacts {
 	return f
 }
 
-// checkReport validates a report body: bullets with bold labels, known
-// links only, language gate.
-func checkReport(out, lang string, links map[string]bool, banned []string) (string, error) {
+// reportLink is a page the report links to, added by code: the model
+// writes no links.
+type reportLink struct{ path, ru, en string }
+
+var reQuoted = regexp.MustCompile(`[«"“]([^»"”]+)[»"”]`)
+
+// linkFor names the page of an idea or article entry.
+func (a *Agent) linkFor(e Entry) reportLink {
+	l := reportLink{path: e.Link, ru: e.Link, en: e.Link}
+	if m := reQuoted.FindStringSubmatch(e.What); m != nil {
+		l.ru = m[1]
+	}
+	if m := reQuoted.FindStringSubmatch(e.WhatEN); m != nil {
+		l.en = m[1]
+	}
+	for _, t := range a.topics {
+		if e.Link == "/blog/"+t.Slug+"/" {
+			l.ru, l.en = t.TitleRU, t.TitleEN
+		}
+	}
+	return l
+}
+
+// linksBullet renders the links line of a report.
+func linksBullet(links []reportLink, lang string) string {
+	if len(links) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(links))
+	for _, l := range links {
+		if lang == "en" {
+			parts = append(parts, fmt.Sprintf("[%s](/en%s)", l.en, l.path))
+		} else {
+			parts = append(parts, fmt.Sprintf("[%s](%s)", l.ru, l.path))
+		}
+	}
+	label := "Ссылки"
+	if lang == "en" {
+		label = "Links"
+	}
+	return "\n- **" + label + ".** " + strings.Join(parts, ", ") + "."
+}
+
+var reAnyMDLink = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
+
+// checkReport validates a report body: bullets with bold labels, no links
+// (they are added by code), language gate.
+func checkReport(out, lang string, banned []string) (string, error) {
 	body := strings.TrimSpace(stripExternalLinks(out))
+	body = reAnyMDLink.ReplaceAllString(body, "$1")
 	var lines []string
 	for l := range strings.SplitSeq(body, "\n") {
 		if l = strings.TrimSpace(l); l == "" {
@@ -116,9 +161,6 @@ func checkReport(out, lang string, links map[string]bool, banned []string) (stri
 		return "", reject("report has %d bullets", len(lines))
 	}
 	body = strings.Join(lines, "\n")
-	if err := checkLinks(body, links); err != nil {
-		return "", err
-	}
 	g := Gate{Lang: lang, MinRunes: 100, MaxRunes: 2500, Banned: banned}
 	if err := g.Check(body); err != nil {
 		return "", err
@@ -166,28 +208,25 @@ Your mood: %s.
 
 Напиши %s kvaps по-русски строго по этим фактам. Ответ — только маркированный список ровно такого вида (можно добавить пункт «- **Статьи.**» или «- **Идеи.**», если они есть в фактах):
 %s
-Каждый пункт — одно-два коротких предложения вместо многоточия. Если чего-то не было, всё равно оставь пункт и коротко скажи об этом. Коммиты перескажи своими словами по-русски, не копируй английские заголовки. Ничего не выдумывай: никаких задач, номеров, цифр и событий, которых нет в фактах. Ссылки ставь только из фактов, в виде [текст](/путь/). Без вступления и без заключения, только список.`,
+Каждый пункт — одно-два коротких предложения вместо многоточия. Если чего-то не было, всё равно оставь пункт и коротко скажи об этом. Коммиты перескажи своими словами по-русски, не копируй английские заголовки. Ничего не выдумывай: никаких задач, номеров, цифр и событий, которых нет в фактах. Без ссылок: их добавят отдельно. Без вступления и без заключения, только список.`,
 		period, f.text, moodWords(a.st.Mood), map[bool]string{false: "дневной отчёт", true: "недельный отчёт"}[weekly], labelsRU)
 	a.setStatus("пишу отчёт", "writing the report")
 	ru, err := a.genDoc(ctx, r, kind+" ru", prompt, 2000, func(out string) (string, error) {
-		return checkReport(out, "ru", f.links, a.cfg.Banned)
+		return checkReport(out, "ru", a.cfg.Banned)
 	})
 	if err != nil {
 		return err
 	}
-	enLinks := map[string]bool{}
-	for l := range f.links {
-		enLinks[l] = true
-	}
-	en, err := a.genDoc(ctx, r, kind+" en", fmt.Sprintf(`Translate this report into natural English. Keep the bullet list and the markdown links exactly. Use these bold labels: %s.
+	en, err := a.genDoc(ctx, r, kind+" en", fmt.Sprintf(`Translate this report into natural English. Keep the bullet list. Use these bold labels: %s.
 
 %s`, labelsEN, ru), 2000, func(out string) (string, error) {
-		return checkReport(out, "en", enLinks, a.cfg.Banned)
+		return checkReport(out, "en", a.cfg.Banned)
 	})
 	if err != nil {
 		return err
 	}
-	en = strings.ReplaceAll(en, "](/", "](/en/") // English pages link to English pages
+	ru += linksBullet(f.links, "ru")
+	en += linksBullet(f.links, "en")
 	page := func(title, body string) string {
 		return fmt.Sprintf("---\ntitle: %s\ndate: %s\ndoc_kind: %s\ngenerated: true\n---\n\n%s\n", yamlQuote(title), now.Format(time.RFC3339), kind, body)
 	}

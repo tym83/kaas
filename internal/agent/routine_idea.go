@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -34,6 +35,9 @@ var ideaAngles = []string{
 	"testing and chaos engineering for platforms",
 }
 
+// reHype rejects the buzzword ideas a small model likes to fall back to.
+var reHype = regexp.MustCompile(`(?i)(токен|блокчейн|nft|крипт|web3|token|blockchain|crypto|метавселен|metaverse)`)
+
 type idea struct {
 	title, slug, oneliner string
 	tags                  []string
@@ -51,6 +55,9 @@ func parseIdea(out string, sections []string, lang string, banned []string) (ide
 	it := idea{title: h["TITLE"], slug: normSlug(h["SLUG"]), oneliner: h["ONELINER"], tags: tagList(h["TAGS"]), body: body}
 	if it.title == "" || it.oneliner == "" {
 		return idea{}, reject("missing TITLE or ONELINER")
+	}
+	if reHype.MatchString(it.title + " " + it.oneliner) {
+		return idea{}, reject("hype instead of engineering: %q", it.title)
 	}
 	if it.body, err = canonHeadings(body, sections); err != nil {
 		return idea{}, err

@@ -171,7 +171,8 @@ func TestOnceWritesOverlay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(report), "doc_kind: daily") || !strings.Contains(string(report), "- **Done.**") {
+	if !strings.Contains(string(report), "doc_kind: daily") || !strings.Contains(string(report), "- **Done.**") ||
+		!strings.Contains(string(report), "- **Links.** [A network debugger for KubeVirt](/en/ideas/kubevirt-net-debugger/).") {
 		t.Errorf("report = %s", report)
 	}
 	var st Status
