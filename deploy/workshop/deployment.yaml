@@ -47,6 +47,14 @@ spec:
               value: /data
             - name: PUBLIC_URL
               value: https://kvaps.workshop.aenix.io
+            # Rebuild the site in the pod from the baked-in sources plus the
+            # agent's overlay; the embedded build is served until then.
+            - name: SITE_SRC
+              value: /srv/site
+            - name: SITE_OVERLAY
+              value: /data/overlay
+            - name: SITE_BUILD_DIR
+              value: /tmp/site
           readinessProbe:
             httpGet:
               path: /healthz
@@ -60,10 +68,11 @@ spec:
           resources:
             requests:
               cpu: 100m
-              memory: 64Mi
+              memory: 96Mi
             limits:
               cpu: "1"
-              memory: 256Mi
+              # hugo runs in this container on every rebuild
+              memory: 512Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -75,7 +84,49 @@ spec:
               readOnly: true
             - name: data
               mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+        # The virtual kvaps: writes log entries, ideas, reports and posts
+        # into /data/overlay; the site container picks them up.
+        - name: kaas-agent
+          image: ghcr.io/tym83/kaas-site:latest
+          imagePullPolicy: Always
+          command: ["/kaas-agent"]
+          env:
+            - name: LLM_BASE_URL
+              value: http://llm-gptoss.tenant-kaas.svc:8080
+            - name: LLM_MODEL
+              value: gpt-oss-20b
+            - name: TZ
+              value: Europe/Prague
+            - name: GITHUB_REPOS
+              value: tym83/cozystack-drift,tym83/aeman-drift
+            - name: DATA_DIR
+              value: /data
+            - name: SITE_SRC
+              value: /srv/site
+            # Review posts stay off until a stronger model is available.
+            - name: AGENT_BLOG
+              value: "off"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /data
       volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
         - name: persona
           configMap:
             name: kaas-persona

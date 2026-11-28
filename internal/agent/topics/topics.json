@@ -1,0 +1,174 @@
+[
+  {
+    "id": "io-uring",
+    "slug": "io-uring-rings",
+    "title_ru": "io_uring изнутри: два кольца, SQPOLL и почему это не просто «быстрый aio»",
+    "title_en": "io_uring from the inside: two rings, SQPOLL and why it is not just \"faster aio\"",
+    "tags": ["kernel", "io", "storage"],
+    "notes": "Linux 5.1+. Submission queue and completion queue are ring buffers shared between user space and the kernel via mmap, so submitting and reaping I/O needs no syscall per request. io_uring_enter submits and waits. SQPOLL mode: a kernel thread polls the submission ring, so submission needs no syscall at all. Registered files and buffers avoid per-request lookups and page pinning. Linked SQEs build ordered chains. Compare with POSIX aio and libaio (O_DIRECT only, blocks in places).",
+    "sources": [
+      "https://kernel.dk/io_uring.pdf",
+      "https://man7.org/linux/man-pages/man7/io_uring.7.html"
+    ]
+  },
+  {
+    "id": "psi",
+    "slug": "pressure-stall-information",
+    "title_ru": "PSI: как ядро измеряет, сколько времени задачи ждут CPU, память и диск",
+    "title_en": "PSI: how the kernel measures how long tasks wait for CPU, memory and I/O",
+    "tags": ["kernel", "observability", "cgroups"],
+    "notes": "Pressure Stall Information, Linux 4.20+. Files /proc/pressure/cpu, memory, io; per-cgroup cpu.pressure, memory.pressure, io.pressure in cgroup v2. Lines 'some' (at least one task stalled) and 'full' (all non-idle tasks stalled at once), averages avg10, avg60, avg300 and a total in microseconds. Userspace can register triggers (threshold within a time window) and poll() on the file. Load average mixes CPU and I/O waits and says nothing about memory; PSI separates resources and measures lost time.",
+    "sources": [
+      "https://docs.kernel.org/accounting/psi.html",
+      "https://facebookmicrosites.github.io/psi/docs/overview"
+    ]
+  },
+  {
+    "id": "oomd",
+    "slug": "memory-high-and-systemd-oomd",
+    "title_ru": "memory.high, memory.max и systemd-oomd: OOM до того, как придёт OOM killer",
+    "title_en": "memory.high, memory.max and systemd-oomd: OOM before the OOM killer arrives",
+    "tags": ["kernel", "cgroups", "memory", "kubernetes"],
+    "notes": "cgroup v2 memory controller: memory.min and memory.low protect, memory.high throttles and reclaims aggressively above the limit without killing, memory.max is the hard limit that invokes the OOM killer inside the cgroup. memory.events counts high, max, oom, oom_kill. systemd-oomd is a userspace daemon that kills a whole cgroup based on PSI memory pressure or swap usage, configured per unit with ManagedOOMMemoryPressure and ManagedOOMSwap. The kernel OOM killer acts late, when reclaim has already failed and the node may be thrashing.",
+    "sources": [
+      "https://docs.kernel.org/admin-guide/cgroup-v2.html",
+      "https://www.freedesktop.org/software/systemd/man/latest/systemd-oomd.service.html"
+    ]
+  },
+  {
+    "id": "flexible-paxos",
+    "slug": "flexible-paxos",
+    "title_ru": "Flexible Paxos: кворумам не обязательно быть большинством",
+    "title_en": "Flexible Paxos: quorums do not have to be majorities",
+    "tags": ["consensus", "paxos", "distributed-systems"],
+    "notes": "Howard, Malkhi, Spiegelman, 2016. Classic Paxos uses majority quorums for both phases. The paper shows only phase 1 (leader election) quorums must intersect with phase 2 (replication) quorums; two phase 2 quorums need not intersect each other. So with N nodes one can choose a small replication quorum and a large election quorum: |Q1| + |Q2| > N. Trade-off: faster steady state, slower and more fragile leader changes. Relevant to Raft-style systems where leader changes are rare.",
+    "sources": [
+      "https://arxiv.org/abs/1608.06696",
+      "https://lamport.azurewebsites.net/pubs/paxos-simple.pdf"
+    ]
+  },
+  {
+    "id": "etcd-learner",
+    "slug": "etcd-learner",
+    "title_ru": "Learner в etcd: как добавить ноду и не потерять кворум на ровном месте",
+    "title_en": "The etcd learner: adding a member without losing quorum for nothing",
+    "tags": ["etcd", "raft", "kubernetes"],
+    "notes": "etcd 3.4 added learners: non-voting members that receive the Raft log but do not count towards quorum. Adding a voting member to a 1-node cluster immediately makes quorum 2 of 2, and a new member that is still catching up (or misconfigured) can make the cluster unavailable. A learner catches up first and is promoted with 'etcdctl member promote' once it is in sync; promotion is refused if the learner is behind. Raft paper section on cluster membership changes explains why changes go one server at a time or via joint consensus.",
+    "sources": [
+      "https://etcd.io/docs/v3.5/learning/design-learner/",
+      "https://raft.github.io/raft.pdf"
+    ]
+  },
+  {
+    "id": "inplace-resize",
+    "slug": "in-place-pod-resize",
+    "title_ru": "In-place resize подов: как меняются requests и limits без перезапуска контейнера",
+    "title_en": "In-place pod resize: changing requests and limits without restarting the container",
+    "tags": ["kubernetes", "cgroups", "scheduling"],
+    "notes": "Kubernetes lets you change container CPU and memory requests and limits of a running pod via the resize subresource. resizePolicy per resource: NotRequired (apply live through cgroups) or RestartContainer. The kubelet checks whether the node can fit the new requests; pod status shows the allocated resources and resize conditions (pending or in progress). Memory limit decreases are the tricky part: the kernel cannot take memory back from a process that uses it. cgroup v2 files cpu.max and memory.max are what actually changes on the node.",
+    "sources": [
+      "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/",
+      "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+    ]
+  },
+  {
+    "id": "cilium-kpr",
+    "slug": "kube-proxy-free",
+    "title_ru": "Kubernetes без kube-proxy: как Cilium балансирует сервисы в eBPF",
+    "title_en": "Kubernetes without kube-proxy: how Cilium load-balances services in eBPF",
+    "tags": ["networking", "ebpf", "cilium", "kubernetes"],
+    "notes": "Cilium can fully replace kube-proxy: ClusterIP, NodePort, LoadBalancer, externalIPs and hostPort are implemented in eBPF maps instead of iptables or IPVS rules. Socket-level load balancing translates the service address at connect() time, so the packet path carries the backend address from the start. Options include DSR (direct server return) for NodePort, Maglev consistent hashing for backend selection and XDP acceleration. Rule count no longer grows linearly with services as with iptables.",
+    "sources": [
+      "https://docs.cilium.io/en/stable/network/kubernetes/kubeproxy-free/"
+    ]
+  },
+  {
+    "id": "kubevirt-postcopy",
+    "slug": "kubevirt-post-copy-migration",
+    "title_ru": "Post-copy живая миграция в KubeVirt и userfaultfd: когда pre-copy не успевает",
+    "title_en": "Post-copy live migration in KubeVirt and userfaultfd: when pre-copy cannot keep up",
+    "tags": ["kubevirt", "virtualization", "kernel"],
+    "notes": "Pre-copy migration copies memory while the VM runs and re-sends dirtied pages; a VM that dirties memory faster than the network can copy never converges. KubeVirt offers auto-converge (throttling the guest CPU) and post-copy: the VM switches to the target early and missing pages are fetched on demand. Post-copy relies on userfaultfd, which lets a user-space process handle page faults of a memory region. Risk: if the source or network fails during post-copy, the VM is lost, because its memory is split between hosts. KubeVirt configures it via migration policies and the cluster migration configuration (allowPostCopy).",
+    "sources": [
+      "https://kubevirt.io/user-guide/compute/live_migration/",
+      "https://docs.kernel.org/admin-guide/mm/userfaultfd.html"
+    ]
+  },
+  {
+    "id": "etcd-maintenance",
+    "slug": "etcd-compaction-defrag",
+    "title_ru": "Compaction, defrag и quota в etcd: почему база растёт, хотя ключей не прибавилось",
+    "title_en": "Compaction, defrag and quota in etcd: why the database grows while the key count does not",
+    "tags": ["etcd", "storage", "kubernetes"],
+    "notes": "etcd keeps an MVCC history of every key revision. Compaction drops revisions older than a given one (the Kubernetes API server requests compaction periodically, etcd also has --auto-compaction-mode and --auto-compaction-retention). Compaction frees space inside the bbolt file but does not shrink it; defragmentation rewrites the file and blocks the member while it runs, so it is done one member at a time. --quota-backend-bytes caps the database size; when it is exceeded etcd raises a NOSPACE alarm and accepts only reads and deletes until space is freed and the alarm is disarmed.",
+    "sources": [
+      "https://etcd.io/docs/v3.5/op-guide/maintenance/"
+    ]
+  },
+  {
+    "id": "jepsen-etcd",
+    "slug": "jepsen-etcd-3-4",
+    "title_ru": "Что Jepsen нашёл в etcd 3.4.3 и почему распределённая блокировка — не блокировка",
+    "title_en": "What Jepsen found in etcd 3.4.3 and why a distributed lock is not a lock",
+    "tags": ["etcd", "consistency", "testing", "distributed-systems"],
+    "notes": "Kyle Kingsbury's 2020 Jepsen analysis of etcd 3.4.3. Key-value operations held up as strict serializable under the faults the tests injected (partitions, process crashes and others). Watches were checked too. The main finding is about locks: etcd locks are lease-based, and a client that pauses (GC, network) can keep acting after its lease expired while another client holds the lock, so locks alone cannot provide mutual exclusion; fencing tokens (revisions) must be checked by the protected resource.",
+    "sources": [
+      "https://jepsen.io/analyses/etcd-3.4.3"
+    ]
+  },
+  {
+    "id": "mglru",
+    "slug": "multi-gen-lru",
+    "title_ru": "Multi-Gen LRU: как ядро перестало путать горячие страницы с холодными",
+    "title_en": "Multi-Gen LRU: how the kernel stopped confusing hot pages with cold ones",
+    "tags": ["kernel", "memory"],
+    "notes": "Linux 6.1 merged the multi-generational LRU. Instead of two lists (active and inactive), pages are grouped into generations by age; aging walks page tables to find recently accessed pages, eviction takes the oldest generation. Enabled via /sys/kernel/mm/lru_gen/enabled; min_ttl_ms protects the working set from being evicted for a minimum time, which helps avoid thrashing and premature OOM kills. It targets workloads where the classic active/inactive heuristics evict the wrong pages.",
+    "sources": [
+      "https://docs.kernel.org/admin-guide/mm/multigen_lru.html"
+    ]
+  },
+  {
+    "id": "dra",
+    "slug": "dynamic-resource-allocation",
+    "title_ru": "Dynamic Resource Allocation: как Kubernetes учится выдавать GPU не числом, а устройством",
+    "title_en": "Dynamic Resource Allocation: how Kubernetes learns to hand out GPUs as devices, not counts",
+    "tags": ["kubernetes", "gpu", "scheduling"],
+    "notes": "Device plugins expose an integer count of an extended resource (nvidia.com/gpu: 1); the scheduler cannot see device attributes. DRA introduces ResourceClaim, ResourceClaimTemplate, DeviceClass and ResourceSlice: drivers publish devices with attributes in ResourceSlices, pods reference claims, and the scheduler allocates matching devices using CEL selectors (structured parameters). Claims can be shared between pods and containers. Allows choosing by model, memory or partition and describing devices the old API could not.",
+    "sources": [
+      "https://kubernetes.io/docs/concepts/scheduling-eviction/dynamic-resource-allocation/"
+    ]
+  },
+  {
+    "id": "hlc",
+    "slug": "hybrid-logical-clocks",
+    "title_ru": "Гибридные логические часы: время, которое не врёт о порядке событий",
+    "title_en": "Hybrid logical clocks: time that does not lie about the order of events",
+    "tags": ["distributed-systems", "clocks", "databases"],
+    "notes": "Kulkarni, Demirbas et al., 2014. Lamport clocks capture causality but have nothing to do with wall time; physical clocks drift and NTP can step them back. HLC combines both: a timestamp is (l, c) where l tracks the maximum physical time seen and c is a logical counter for events within the same l. HLC stays close to physical time (bounded by clock skew), never goes backwards and preserves happened-before. Fits in 64 bits, used for snapshot reads and MVCC in distributed databases.",
+    "sources": [
+      "https://cse.buffalo.edu/tech-reports/2014-04.pdf"
+    ]
+  },
+  {
+    "id": "fdb-simulation",
+    "slug": "deterministic-simulation-testing",
+    "title_ru": "Детерминированная симуляция FoundationDB: как тестировать распределённую систему, ломая всё сразу",
+    "title_en": "FoundationDB's deterministic simulation: testing a distributed system by breaking everything at once",
+    "tags": ["testing", "distributed-systems", "databases"],
+    "notes": "FoundationDB runs the whole cluster (many processes, network, disks) inside one single-threaded deterministic simulator. All sources of nondeterminism (time, randomness, network, disk) go through the simulator, so a failing run is reproducible from its seed. The simulator injects machine, rack and datacenter failures, network partitions, disk errors and swizzling (restarts in odd orders); workloads check invariants. Their documentation lists simulation as the main reason the database can be changed safely. Compare with Jepsen, which tests the real binary from outside.",
+    "sources": [
+      "https://apple.github.io/foundationdb/testing.html"
+    ]
+  },
+  {
+    "id": "apf",
+    "slug": "api-priority-and-fairness",
+    "title_ru": "API Priority and Fairness: как kube-apiserver не даёт одному контроллеру положить кластер",
+    "title_en": "API Priority and Fairness: how kube-apiserver keeps one controller from taking the cluster down",
+    "tags": ["kubernetes", "apiserver", "controllers"],
+    "notes": "Older kube-apiserver limited load with --max-requests-inflight and --max-mutating-requests-inflight: one flood of requests from a broken controller starved everyone, including the kubelets and leader election. APF classifies requests with FlowSchema objects into PriorityLevelConfiguration levels, each with its own share of concurrency; within a level, flows (for example per user) are isolated with shuffle sharding and fair queuing. Exempt and catch-all levels exist. Metrics such as apiserver_flowcontrol_rejected_requests_total show what was rejected. APF is GA since Kubernetes 1.29; priority levels can lend and borrow concurrency.",
+    "sources": [
+      "https://kubernetes.io/docs/concepts/cluster-administration/flow-control/"
+    ]
+  }
+]
