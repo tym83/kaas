@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,7 +36,8 @@ func init() {
 
 // Streamer produces final answer text for a normalized conversation.
 type Streamer interface {
-	Stream(ctx context.Context, msgs []chat.Message, emit func(string) error) error
+	// Stream answers in page language l ("ru" or "en").
+	Stream(ctx context.Context, l string, msgs []chat.Message, emit func(string) error) error
 }
 
 // Config holds the server dependencies.
@@ -67,6 +69,9 @@ type Server struct {
 	cfg   Config
 	log   *slog.Logger
 	share *template.Template
+	// version busts browser caches of CSS and JS linked from server-rendered
+	// pages, like the ?v= stamp Hugo puts on its own pages.
+	version string
 }
 
 // New validates cfg and parses templates.
@@ -97,7 +102,7 @@ func New(cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("server: parse templates: %w", err)
 	}
-	return &Server{cfg: cfg, log: cfg.Logger, share: tpl}, nil
+	return &Server{cfg: cfg, log: cfg.Logger, share: tpl, version: strconv.FormatInt(time.Now().Unix(), 10)}, nil
 }
 
 // Handler returns the root handler with logging and security headers.

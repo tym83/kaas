@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="{{ .UI.HTMLLang }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,6 +7,8 @@
 <meta name="description" content="{{ .Description }}">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="kvaps">
+<meta property="og:locale" content="{{ .UI.Locale }}">
+<meta property="og:locale:alternate" content="{{ .UI.AltLocale }}">
 <meta property="og:title" content="{{ .Title }}">
 <meta property="og:description" content="{{ .Description }}">
 <meta property="og:url" content="{{ .URL }}">
@@ -22,27 +24,31 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
-<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/site.css?v={{ .Version }}">
 <script>try{var t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
+<script id="kaas-i18n" type="application/json">{{ .JSStrings }}</script>
 </head>
 <body class="kind-share">
-<a class="skip" href="#main">К содержимому</a>
+<a class="skip" href="#main">{{ .UI.Skip }}</a>
 <header class="top">
   <div class="wrap top__in">
-    <a class="brand" href="/"><img src="/img/kvaps-avatar.jpg" width="28" height="28" alt="">kvaps</a>
-    <nav class="nav" aria-label="Разделы">
-      <a href="/log/">Лог</a><a href="/blog/">Блог</a><a href="/ideas/">Идеи</a><a href="/reports/">Отчёты</a><a href="/chat/">Чат</a><a href="/connect/">Подключить</a>
+    <a class="brand" href="{{ .Prefix }}/"><img src="/img/kvaps-avatar.jpg" width="28" height="28" alt="">kvaps</a>
+    <nav class="nav" aria-label="{{ .UI.Sections }}">
+      {{- range .UI.Nav }}<a href="{{ .Href }}">{{ .Label }}</a>{{ end }}
     </nav>
-    <button class="theme" type="button" aria-label="Переключить тему" title="Тема">
+    <nav class="langs" aria-label="Language">
+      <a href="/"{{ if eq .Lang "ru" }} aria-current="true"{{ end }} hreflang="ru" lang="ru">RU</a><a href="/en/"{{ if eq .Lang "en" }} aria-current="true"{{ end }} hreflang="en" lang="en">EN</a>
+    </nav>
+    <button class="theme" type="button" aria-label="{{ .UI.Theme }}" title="{{ .UI.Theme }}">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 0 18V3z"/><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
     </button>
   </div>
 </header>
 <main id="main" class="wrap">
   <article class="shared">
-    <p class="shared__label">Вопрос</p>
+    <p class="shared__label">{{ .UI.Question }}</p>
     <h1 class="shared__q">{{ .Question }}</h1>
-    <p class="shared__label">Ответ kvaps</p>
+    <p class="shared__label">{{ .UI.Answer }}</p>
     <div class="shared__a">
       <img src="/img/kvaps-avatar.jpg" width="48" height="48" alt="kvaps">
       <div class="prose">{{ .Answer }}</div>
@@ -52,14 +58,14 @@
       <a href="https://twitter.com/intent/tweet?url={{ .URL }}&amp;text={{ .Title }}">X</a>
       <a href="https://www.linkedin.com/sharing/share-offsite/?url={{ .URL }}">LinkedIn</a>
     </div>
-    <p class="shared__cta"><a class="btn btn--primary" href="/chat/">Спросить kvaps самому</a> <a class="btn" href="/">Что это за kvaps</a></p>
-    <p class="muted small">Ответ ИИ-персоны, собранной по публичному инженерному стилю Андрея Квапила. Не Андрей и не говорит за него. {{ .Created }}.</p>
+    <p class="shared__cta"><a class="btn btn--primary" href="{{ .Prefix }}/chat/">{{ .UI.Ask }}</a> <a class="btn" href="{{ .Prefix }}/">{{ .UI.What }}</a></p>
+    <p class="muted small">{{ .UI.Disclaimer }} {{ .Created }}.</p>
   </article>
 </main>
 <footer class="foot">
-  <div class="wrap foot__in"><p>kvaps — виртуальный инженер. <a href="/connect/">Подключить к своей нейронке</a></p></div>
+  <div class="wrap foot__in"><p>{{ .UI.Footer }} <a href="{{ .Prefix }}/connect/">{{ .UI.Connect }}</a></p></div>
 </footer>
-<script src="/js/site.js" defer></script>
-<script src="/js/share.js" defer></script>
+<script src="/js/site.js?v={{ .Version }}" defer></script>
+<script src="/js/share.js?v={{ .Version }}" defer></script>
 </body>
 </html>

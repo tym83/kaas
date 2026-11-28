@@ -189,6 +189,10 @@ func TestChatSSEProxy(t *testing.T) {
 			if len(got) != 1+chat.MaxTurns || got[0].Role != "system" || got[len(got)-1].Content != "почему поды висят?" {
 				t.Fatalf("upstream got %d messages: %+v", len(got), got)
 			}
+			// No lang field: Russian page.
+			if !strings.HasPrefix(got[0].Content, "persona") || !strings.HasSuffix(got[0].Content, chat.LangInstruction("ru")) {
+				t.Fatalf("system prompt %q", got[0].Content)
+			}
 		})
 	}
 }
@@ -223,7 +227,7 @@ func TestChatRateLimit(t *testing.T) {
 
 type blockingChat struct{ release chan struct{} }
 
-func (b *blockingChat) Stream(ctx context.Context, _ []chat.Message, emit func(string) error) error {
+func (b *blockingChat) Stream(ctx context.Context, _ string, _ []chat.Message, emit func(string) error) error {
 	select {
 	case <-b.release:
 	case <-ctx.Done():
@@ -271,6 +275,50 @@ func TestChatQueueMessage(t *testing.T) {
 	}
 	if got := tokens(<-first); got != "ok" {
 		t.Fatalf("first request tokens %q", got)
+	}
+}
+
+func TestChatLang(t *testing.T) {
+	var got []chat.Message
+	up := upstream(t, false, &got)
+	e := newEnv(t, Config{Chat: &chat.Client{BaseURL: up.URL, System: "persona"}})
+	for _, tc := range []struct{ lang, want string }{
+		{"en", "Reply in English unless the user writes in another language."},
+		{"ru", "Отвечай по-русски, если пользователь не пишет на другом языке."},
+		{"xx", "Отвечай по-русски, если пользователь не пишет на другом языке."},
+	} {
+		body := fmt.Sprintf(`{"lang":%q,"messages":[{"role":"user","content":"hi"}]}`, tc.lang)
+		resp := post(t, e.srv.URL+"/api/chat", "10.3.0.1", body)
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+		if len(got) == 0 || got[0].Role != "system" {
+			t.Fatalf("%s: no system prompt: %+v", tc.lang, got)
+		}
+		if sys := got[0].Content; sys != "persona\n\n"+tc.want {
+			t.Fatalf("%s: system prompt %q", tc.lang, sys)
+		}
+	}
+}
+
+func TestChatErrorsFollowLang(t *testing.T) {
+	up := upstream(t, false, nil)
+	e := newEnv(t, Config{Chat: &chat.Client{BaseURL: up.URL}, ChatLimiter: ratelimit.New(1, time.Hour)})
+	resp := post(t, e.srv.URL+"/api/chat", "10.4.0.1", `{"lang":"en","messages":[]}`)
+	var res struct{ Error string }
+	_ = json.NewDecoder(resp.Body).Decode(&res)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest || res.Error != "Empty or malformed request." {
+		t.Fatalf("bad request: %d %q", resp.StatusCode, res.Error)
+	}
+	body := `{"lang":"en","messages":[{"role":"user","content":"hi"}]}`
+	resp = post(t, e.srv.URL+"/api/chat", "10.4.0.1", body)
+	_, _ = io.Copy(io.Discard, resp.Body)
+	_ = resp.Body.Close()
+	resp = post(t, e.srv.URL+"/api/chat", "10.4.0.1", body)
+	_ = json.NewDecoder(resp.Body).Decode(&res)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusTooManyRequests || !strings.HasPrefix(res.Error, "Limit:") {
+		t.Fatalf("rate limit: %d %q", resp.StatusCode, res.Error)
 	}
 }
 
@@ -346,6 +394,61 @@ func TestShareAndOGMeta(t *testing.T) {
 		_ = r.Body.Close()
 		if r.StatusCode != http.StatusNotFound || !strings.Contains(string(b), "404 custom") {
 			t.Errorf("/a/%s: status %d", id, r.StatusCode)
+		}
+	}
+}
+
+func sharePageFor(t *testing.T, e env, body string) string {
+	t.Helper()
+	resp := post(t, e.srv.URL+"/api/share", "10.5.0.1", body)
+	var res struct{ ID string }
+	_ = json.NewDecoder(resp.Body).Decode(&res)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("share status %d", resp.StatusCode)
+	}
+	if got, err := e.shares.Get(res.ID); err != nil {
+		t.Fatal(err)
+	} else if want := map[bool]string{true: "en", false: "ru"}[strings.Contains(body, `"lang":"en"`)]; got.Lang != want {
+		t.Fatalf("stored lang %q, want %q", got.Lang, want)
+	}
+	pr, err := http.Get(e.srv.URL + "/a/" + res.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := io.ReadAll(pr.Body)
+	_ = pr.Body.Close()
+	return string(raw)
+}
+
+func TestSharePageLang(t *testing.T) {
+	e := newEnv(t, Config{})
+	en := sharePageFor(t, e, `{"question":"Why is etcd leaderless?","answer":"PreVote.","lang":"en"}`)
+	for _, want := range []string{
+		`<html lang="en">`,
+		`<meta property="og:locale" content="en_US">`,
+		`<meta property="og:locale:alternate" content="ru_RU">`,
+		`<a class="btn btn--primary" href="/en/chat/">Ask kvaps yourself</a>`,
+		`<a href="/en/log/">Log</a>`,
+		`"share_label":"Share:"`,
+	} {
+		if !strings.Contains(en, want) {
+			t.Errorf("en share page lacks %s", want)
+		}
+	}
+	if strings.Contains(en, "Спросить") {
+		t.Error("en share page has Russian UI")
+	}
+
+	ru := sharePageFor(t, e, `{"question":"Почему etcd без лидера?","answer":"PreVote."}`)
+	for _, want := range []string{
+		`<html lang="ru">`,
+		`<meta property="og:locale" content="ru_RU">`,
+		`<a class="btn btn--primary" href="/chat/">Спросить kvaps самому</a>`,
+		`"share_label":"Поделиться:"`,
+	} {
+		if !strings.Contains(ru, want) {
+			t.Errorf("ru share page lacks %s", want)
 		}
 	}
 }

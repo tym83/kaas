@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/tym83/kaas/internal/lang"
 )
 
 const (
@@ -38,10 +40,13 @@ var (
 
 // Entry is one shared answer.
 type Entry struct {
-	ID       string    `json:"id"`
-	Question string    `json:"question"`
-	Answer   string    `json:"answer"`
-	Created  time.Time `json:"created"`
+	ID       string `json:"id"`
+	Question string `json:"question"`
+	Answer   string `json:"answer"`
+	// Lang is the page language the answer was shared from ("ru" or "en").
+	// Entries saved before the site became bilingual have none: Russian.
+	Lang    string    `json:"lang,omitempty"`
+	Created time.Time `json:"created"`
 }
 
 // Store keeps entries as <dir>/<id>.json.
@@ -61,15 +66,16 @@ func NewStore(dir string) (*Store, error) {
 // ValidID reports whether id has the share id shape.
 func ValidID(id string) bool { return idPattern.MatchString(id) }
 
-// Save stores a question and answer and returns the new entry.
-// Inputs are trimmed and truncated to their caps on a rune boundary.
-func (s *Store) Save(question, answer string) (Entry, error) {
+// Save stores a question and answer shared from page language l and returns
+// the new entry. Inputs are trimmed and truncated to their caps on a rune
+// boundary; l is normalized to a supported language.
+func (s *Store) Save(question, answer, l string) (Entry, error) {
 	question = truncate(strings.TrimSpace(question), MaxQuestionBytes)
 	answer = truncate(strings.TrimSpace(answer), MaxAnswerBytes)
 	if question == "" || answer == "" {
 		return Entry{}, ErrInvalid
 	}
-	data := Entry{Question: question, Answer: answer, Created: s.now().UTC()}
+	data := Entry{Question: question, Answer: answer, Lang: lang.Normalize(l), Created: s.now().UTC()}
 	for range 5 {
 		id, err := newID()
 		if err != nil {
@@ -115,6 +121,7 @@ func (s *Store) Get(id string) (Entry, error) {
 	if err := json.Unmarshal(raw, &e); err != nil {
 		return Entry{}, fmt.Errorf("share: decode: %w", err)
 	}
+	e.Lang = lang.Normalize(e.Lang)
 	return e, nil
 }
 

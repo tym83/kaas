@@ -118,14 +118,14 @@ func TestStreamSkipsReasoningField(t *testing.T) {
 		if !req.Stream || req.Temperature != 0.8 || req.MaxTokens != 700 || req.Model != "gpt-oss-20b" {
 			t.Errorf("unexpected request params: %+v", req)
 		}
-		if req.Messages[0].Role != "system" || req.Messages[0].Content != "persona" {
+		if req.Messages[0].Role != "system" || req.Messages[0].Content != "persona\n\n"+LangInstruction("ru") {
 			t.Errorf("system prompt missing: %+v", req.Messages[0])
 		}
 	})
 	defer up.Close()
 	c := &Client{BaseURL: up.URL, Model: "gpt-oss-20b", System: "persona"}
 	var got strings.Builder
-	err := c.Stream(context.Background(), []Message{{Role: "user", Content: "hi"}}, func(s string) error {
+	err := c.Stream(context.Background(), "ru", []Message{{Role: "user", Content: "hi"}}, func(s string) error {
 		got.WriteString(s)
 		return nil
 	})
@@ -143,7 +143,7 @@ func TestStreamUpstreamError(t *testing.T) {
 	}))
 	defer up.Close()
 	c := &Client{BaseURL: up.URL + "/v1"}
-	err := c.Stream(context.Background(), []Message{{Role: "user", Content: "hi"}}, func(string) error { return nil })
+	err := c.Stream(context.Background(), "ru", []Message{{Role: "user", Content: "hi"}}, func(string) error { return nil })
 	if err == nil || !strings.Contains(err.Error(), "503") {
 		t.Fatalf("want 503 error, got %v", err)
 	}
@@ -159,5 +159,21 @@ func TestEndpoint(t *testing.T) {
 		if got := (&Client{BaseURL: in}).Endpoint(); got != want {
 			t.Errorf("%s: got %s", in, got)
 		}
+	}
+}
+
+func TestSystemPromptLanguage(t *testing.T) {
+	c := &Client{System: "persona\n"}
+	en := c.SystemPrompt("en")
+	if en != "persona\n\nReply in English unless the user writes in another language." {
+		t.Fatalf("en prompt %q", en)
+	}
+	for _, l := range []string{"ru", "", "de"} {
+		if got := c.SystemPrompt(l); !strings.HasSuffix(got, "Отвечай по-русски, если пользователь не пишет на другом языке.") || !strings.HasPrefix(got, "persona") {
+			t.Fatalf("%q prompt %q", l, got)
+		}
+	}
+	if got := (&Client{}).SystemPrompt("en"); got != LangInstruction("en") {
+		t.Fatalf("empty persona %q", got)
 	}
 }
