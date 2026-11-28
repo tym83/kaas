@@ -10,6 +10,11 @@ resources:
   - service.yaml
   - ingress.yaml
   - llm-guard.yaml
+# Both containers of the pod (kaas-site and the kaas-agent sidecar) run the
+# same image; pin a sha-<short> tag here to roll them together.
+images:
+  - name: ghcr.io/tym83/kaas-site
+    newTag: latest
 configMapGenerator:
   - name: kaas-persona
     files:
