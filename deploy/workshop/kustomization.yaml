@@ -1,0 +1,18 @@
+# Render with `make manifests` (copies persona/chat-system.md here first:
+# kustomize refuses files outside this directory). Apply with
+#   kubectl --context <ctx> apply -k deploy/workshop
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tenant-kaas
+resources:
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+configMapGenerator:
+  - name: kaas-persona
+    files:
+      - chat-system.md
+generatorOptions:
+  labels:
+    app.kubernetes.io/name: kaas-site

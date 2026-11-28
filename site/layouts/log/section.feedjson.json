@@ -1,0 +1,20 @@
+{{- $entries := partial "entries.html" . }}
+{{- $items := slice }}
+{{- range collections.Reverse $entries }}
+  {{- $url := cond (ne .link "") (.link | absURL) (printf "%s#m-%s" ("log/" | absURL) .id) }}
+  {{- $items = $items | append (dict
+    "id" .id
+    "url" $url
+    "content_text" .what
+    "date_published" (.t.Format "2006-01-02T15:04:05Z07:00")
+    "tags" (slice .category (printf "#%s" .channel))
+    "authors" (slice (dict "name" .author))
+    "_kaas" (dict "channel" (printf "#%s" .channel) "author" .author "category" .category "where" .where "result" .result "link" .link "seed" .seed "mood" .mood)) }}
+{{- end }}
+{{- dict
+  "version" "https://jsonfeed.org/version/1.1"
+  "title" "Лог kvaps"
+  "home_page_url" ("log/" | absURL)
+  "feed_url" ("log/feed.json" | absURL)
+  "language" "ru"
+  "items" $items | jsonify (dict "indent" "  ") }}

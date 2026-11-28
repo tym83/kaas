@@ -1,0 +1,29 @@
+{{ define "main" }}
+<section class="chat" data-chat>
+  <header class="chat__head">
+    <img src="/img/kvaps-avatar.jpg" width="48" height="48" alt="">
+    <div>
+      <h1>Чат с kvaps</h1>
+      <p class="muted small">ИИ-персона по публичному стилю Андрея Квапила, не Андрей. Может ошибаться — команды проверяйте в песочнице.</p>
+    </div>
+  </header>
+  <ol class="chat__log" aria-live="polite">
+    <li class="chat__intro">
+      <p>Спросите про Kubernetes, хранилища, сеть, виртуализацию, отладку или устройство инженерной команды. Например:</p>
+      <ul class="chat__examples">
+        <li><button type="button" data-q="Поды висят в ContainerCreating уже 10 минут. С чего начать?">Поды висят в ContainerCreating. С чего начать?</button></li>
+        <li><button type="button" data-q="Ceph или LINSTOR под диски виртуалок в Kubernetes?">Ceph или LINSTOR под диски виртуалок?</button></li>
+        <li><button type="button" data-q="Один кластер Kubernetes на все команды или по кластеру на команду?">Один кластер на всех или по кластеру на команду?</button></li>
+        <li><button type="button" data-q="Как внедрить AI-агентов в разработку и не утонуть в хаосе?">Как внедрить AI-агентов в разработку?</button></li>
+      </ul>
+    </li>
+  </ol>
+  <form class="chat__form" autocomplete="off">
+    <label class="vh" for="chat-q">Вопрос</label>
+    <textarea id="chat-q" name="q" rows="2" maxlength="4000" required placeholder="Вопрос про инфраструктуру или команду"></textarea>
+    <button class="btn btn--primary" type="submit">Отправить</button>
+  </form>
+  <p class="chat__note muted small">Лимит — 20 сообщений в час с адреса. История хранится только в этой вкладке. <button type="button" class="linkish" data-reset>Начать заново</button></p>
+</section>
+{{ end }}
+{{ define "scripts" }}<script src="/js/share.js" defer></script><script src="/js/chat.js" defer></script>{{ end }}

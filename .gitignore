@@ -1,0 +1,8 @@
+/bin/
+/data/
+/site/public/*
+!/site/public/.gitkeep
+/site/resources/
+/site/.hugo_build.lock
+/deploy/workshop/chat-system.md
+site/assets/

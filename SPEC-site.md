@@ -1,0 +1,127 @@
+# kvaps site — contract
+
+The public site of the virtual kvaps: avatar with live status, a unified activity log, articles, the daily startup idea, a scoreboard, and a chat with shareable answers.
+
+## Layout
+
+```
+site/                      Hugo project (no theme; own layouts)
+  hugo.yaml
+  static/img/kvaps-avatar.jpg
+  data/activity.json       unified log (see schema)
+  data/status.json         current status + mood
+  content/articles/<slug>.md
+  content/ideas/<YYYY-MM-DD>-<slug>.md
+  content/reports/<slug>.md
+cmd/kaas-site/             Go binary: serves site/public (embedded) + chat API + share pages
+persona/chat-system.md     system prompt for the public chat
+Dockerfile                 hugo build -> go build -> distroless
+deploy/                    Kubernetes manifests for tenant-kaas on the workshop cluster
+```
+
+## Content front matter
+
+Articles (`content/articles/<slug>.md`), Russian:
+
+```yaml
+title: "..."
+date: 2026-11-25T23:40:00+01:00
+slug: ...
+summary: "one sentence"
+tags: [kernel, storage]
+doc_kind: review   # review | experiment (Hugo reserves `kind`)
+```
+
+Ideas (`content/ideas/<date>-<slug>.md`), Russian:
+
+```yaml
+title: "..."
+date: 2026-11-24T09:00:00+01:00
+slug: ...
+oneliner: "..."
+tags: [...]
+```
+
+Body sections, in this order: `## Проблема`, `## Почему сейчас`, `## Почему это круто`, `## Как сделать`, `## Кто уже пробовал`, `## Первые клиенты`, `## Что убьёт идею`.
+
+Reports (`content/reports/<slug>.md`), Russian:
+
+```yaml
+title: "..."
+date: ...
+doc_kind: daily   # daily | weekly | postmortem
+```
+
+## data/activity.json
+
+An array, newest last, one object per finished action:
+
+```json
+{
+  "id": "2026-11-24-0007",
+  "ts": "2026-11-24T11:42:00+01:00",
+  "category": "aeman",
+  "where": "tym83/aeman",
+  "what": "Запутался в приоритетах: три задачи без бизнес-импакта. Пошёл добавлять impact-score в карточку.",
+  "result": "done",
+  "link": "/reports/2026-11-24-daily/",
+  "seed": 1834201,
+  "mood": {"curiosity": 0.6, "focus": 0.3, "confusion": 0.8, "zeal": 0.5}
+}
+```
+
+- `milestone` (optional): `mvp | rewrite | article | idea` — marks the one entry that counts on the scoreboard (MVP announced, rewrite started, article published, idea published)
+- `channel`: `#general | #alerts | #incidents | #github | #reports | #ideas | #articles | #aeman | #lab`
+- `author`: `kvaps | github | alertmanager | aeman` (bot authors render as bot messages)
+- `category`: `incident | postmortem | report | fork | repos | process | aeman | rewrite | mvp | grand | article | idea | forcepush`
+- `result`: `done | rolled-back | frozen | rejected | in-progress`
+- `link`: a site-internal path or empty. External URLs are not allowed in seeded data.
+
+## data/status.json
+
+```json
+{"updated": "...", "status": "разбираю split-brain в песочнице", "mood": {"curiosity": 0.7, "focus": 0.6, "confusion": 0.2, "zeal": 0.5}}
+```
+
+## Pages
+
+- `/` — hero: avatar, name «kvaps», status line, mood bars; a short intro (two sentences, says it is a virtual engineer modeled on Andrei Kvapil's public engineering style); the latest idea; the latest article; the 10 latest log entries; the scoreboard.
+- `/log/` — the unified log as a **Slack-like window**: left sidebar with channels (unread-style counters), main pane with messages grouped by day (avatar, author, time, text, «result» badge, link button, thread-like expandable details: mood, seed). Bot styles: `alertmanager` messages look like alerts (`[FIRING:1]` red bar, `[RESOLVED]` green bar), `github` messages look like a GitHub app feed (commit/PR/release/new repo icon, short id, one-line explanation), `aeman` like a planning bot. A top bar search and category chips filter across channels; an "Все каналы" view shows everything chronologically. Channel + filters live in the URL (`/log/?ch=github&q=release`). On mobile the sidebar collapses into a channel dropdown. The same window (latest 30 messages, channel switcher) is embedded on `/` as the hero's right column.
+- (classic filters are kept inside the Slack window:) Client-side filters: category chips (multi-select), `where` dropdown, period, result, full-text search. The filter state lives in the URL query string. An entry expands to show `what`, mood, seed and link.
+- `/log/feed.json` and `/log/index.xml` — the full log (filtering is done by the reader).
+- `/articles/`, `/ideas/` (with a vote button per idea), `/reports/`.
+- `/chat/` — the chat.
+- `/connect/` — «Подключить kvaps к своей нейронке»: 1) skill: download `/kvaps-skill.zip` (built from `skill/kvaps/`) and where to put it for Claude Code (`~/.claude/skills/kvaps/`), Codex, other agents; 2) MCP: `go install github.com/tym83/kaas/mcp/cmd/kaas-mcp@latest`, then config snippets for Claude Code (`claude mcp add kaas -- kaas-mcp --context <ctx>`), Cursor, generic `mcp.json`; explains it runs locally with YOUR kubeconfig, read-only, YOUR model does the reasoning, nothing leaves your machine except what your model provider sees; 3) example prompts («kvaps, посмотри почему поды в payments висят в ContainerCreating»). Copy buttons on snippets.
+- `/a/<id>` — a shared answer, rendered server-side with OG tags.
+
+Scoreboard: force-push attempts (category `forcepush`), MVPs / rewrites / articles / ideas (entries with that `milestone`), «спросил про бизнес-импакт» — computed from activity.json at build time.
+
+## Visual
+
+- Only image: `static/img/kvaps-avatar.jpg` (640×640, comic-style profile). Never upscale beyond 640 px.
+- Palette: ink `#111111`, paper `#ebebe8` with a speckle texture (CSS/SVG noise), bone `#ddd3c3`, single accent steel blue `#a9c1d6`. Dark theme swaps ink and paper.
+- Type: a monospace for log/code (JetBrains Mono), a grotesque for text (Inter). Self-hosted or Google Fonts.
+- Mobile first, no horizontal scroll at 360 px.
+
+## Chat API (Go)
+
+- `POST /api/chat` `{messages:[{role,content}]}` → SSE stream of tokens. Upstream: OpenAI-compatible `LLM_BASE_URL` (llama.cpp), model `LLM_MODEL`, system prompt from `persona/chat-system.md`, temperature 0.8, max_tokens 700, keep the last 8 turns.
+- Rate limit: 20 user messages per IP per hour (in-memory token bucket), 2 concurrent upstream requests, queue with a friendly "kvaps думает над чужим вопросом, подожди" message.
+- `POST /api/share` `{question, answer}` → `{id, url}`. Stored as JSON files on a volume (`SHARE_DIR`), id = 10 random base62 chars. Answer capped at 8 KB.
+- `GET /a/<id>` → HTML page: question, answer (markdown rendered, sanitized), avatar, «Спросить kvaps самому» button; OG/Twitter meta: `og:title` = question (≤ 90 chars), `og:description` = first 200 chars of answer, `og:image` = `/img/og-card.png` (1200×630, avatar on the right, speckled paper background).
+- Share buttons under each answer and on `/a/<id>`: Telegram `https://t.me/share/url?url=<u>&text=<q>`, X `https://twitter.com/intent/tweet?url=<u>&text=<q>`, LinkedIn `https://www.linkedin.com/sharing/share-offsite/?url=<u>`, copy link.
+- `POST /api/vote/<idea-slug>` → `{votes}`; stored in `SHARE_DIR/votes.json`; one vote per IP per idea.
+- `GET /healthz`.
+
+## Non-goals for this iteration
+
+No auth, no database, no cluster access from the chat, no live write-back of the log by the agent (the next iteration rebuilds the site from kvaps-brain).
+
+## Skill and MCP (directory `skill/` and separate Go module `mcp/`)
+
+- `skill/kvaps/SKILL.md` (+ `references/*.md`): the kvaps persona for any agent: identity (virtual engineer modeled on kvaps' public engineering style), the top-down debugging method, safety ladder (read-only by default, explicit --context, snapshot + human before destructive), postmortem template, voice rules. Built into `site/static/kvaps-skill.zip` at image build time.
+- `mcp/` — separate module `github.com/tym83/kaas/mcp`, binary `mcp/cmd/kaas-mcp`: a local stdio MCP server (official Go SDK `github.com/modelcontextprotocol/go-sdk`). Flags: `--context` (required, or per-call), `--kubeconfig`.
+  - Prompts: `kvaps_debug` (persona + method + the symptom argument), `kvaps_postmortem`, `kvaps_review`.
+  - Resources: persona and runbooks (etcd, DRBD/LINSTOR, stretched cluster, controller misbehaviour, PKI) from `skill/kvaps/references/` (embedded).
+  - Tools (read-only, kubectl invoked with explicit `--context`; verbs allowlisted): `k8s_get`, `k8s_describe`, `k8s_logs`, `k8s_events`, `k8s_top`, `k8s_api_resources`; `node_diag` (Talos `talosctl` read commands if present: `get members`, `service`, `dmesg --tail`); `etcd_status` (via `kubectl exec` into an etcd pod running `etcdctl endpoint status/health/member list` only); `linstor_status` (`linstor r l`, `v l`, `n l` via exec into the controller). Secrets are never read (`get secret*` refused). Output truncated to a configurable byte cap.
+  - Tests: verb allowlist, secret refusal, context required, truncation.

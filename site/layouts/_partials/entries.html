@@ -1,0 +1,53 @@
+{{- /* Normalizes hugo.Data.activity into a list of dicts (oldest first). */ -}}
+{{- $byCat := dict
+  "incident" "incidents" "postmortem" "incidents" "report" "reports"
+  "idea" "ideas" "article" "articles" "aeman" "aeman"
+  "repos" "github" "fork" "github" "forcepush" "github"
+  "rewrite" "lab" "mvp" "lab" "grand" "lab" "process" "general" }}
+{{- $out := slice }}
+{{- $raw := hugo.Data.activity | default slice }}
+{{- range sort $raw "ts" }}
+  {{- $cat := .category | default "process" }}
+  {{- $ch := strings.TrimPrefix "#" (.channel | default "") }}
+  {{- if not $ch }}{{ $ch = index $byCat $cat | default "general" }}{{ end }}
+  {{- $author := .author | default "kvaps" }}
+  {{- $what := .what | default "" }}
+  {{- $t := time.AsTime .ts }}
+  {{- $seed := int (.seed | default 0) }}
+  {{- $alert := "" }}
+  {{- $alertN := "" }}
+  {{- if eq $author "alertmanager" }}
+    {{- $alert = "firing" }}
+    {{- if or (eq (lower (.status | default "")) "resolved") (strings.Contains (upper $what) "[RESOLVED") }}{{ $alert = "resolved" }}{{ end }}
+    {{- with findRESubmatch `\[FIRING:(\d+)\]` $what 1 }}{{ $alertN = index (index . 0) 1 }}{{ end }}
+  {{- end }}
+  {{- $gh := .event | default "" }}
+  {{- $ref := .sha | default .tag | default "" }}
+  {{- with .number }}{{ $ref = printf "#%v" . }}{{ end }}
+  {{- if and (eq $author "github") (not $gh) }}
+    {{- with findRESubmatch `^(?i)(commit|revert|CI)\s+([0-9a-f]{7,40})` $what 1 }}
+      {{- $gh = lower (index (index . 0) 1) }}{{ $ref = index (index . 0) 2 }}
+    {{- else }}{{ with findRESubmatch `^(?i)release\s+(\S+?):?(\s|$)` $what 1 }}
+      {{- $gh = "release" }}{{ $ref = index (index . 0) 1 }}
+    {{- else }}{{ with findRESubmatch `\bPR\s+(#\d+)` $what 1 }}
+      {{- $gh = "pr" }}{{ $ref = index (index . 0) 1 }}
+    {{- else }}
+      {{- if findRE `^(?i)new repo` $what 1 }}{{ $gh = "repo" }}
+      {{- else if findRE `^(?i)new branch` $what 1 }}{{ $gh = "branch" }}
+      {{- else if findRE `^(?i)rebase` $what 1 }}{{ $gh = "rebase" }}
+      {{- else if eq $cat "forcepush" }}{{ $gh = "forcepush" }}
+      {{- else if eq $cat "fork" }}{{ $gh = "fork" }}
+      {{- else }}{{ $gh = "commit" }}{{ end }}
+    {{- end }}{{ end }}{{ end }}
+  {{- end }}
+  {{- $text := lower (delimit (slice $what (.where | default "") $cat $author $ch) " ") }}
+  {{- $out = $out | append (dict
+    "id" (.id | default (printf "%d" $t.Unix))
+    "t" $t "day" ($t.Format "2006-01-02") "unix" $t.Unix
+    "channel" $ch "author" $author "category" $cat
+    "where" (.where | default "") "what" $what
+    "result" (.result | default "") "link" (.link | default "")
+    "seed" $seed "mood" (.mood | default dict)
+    "alert" $alert "alertN" $alertN "gh" $gh "ref" $ref "text" $text "milestone" (.milestone | default "")) }}
+{{- end }}
+{{- return $out }}

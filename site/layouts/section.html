@@ -1,0 +1,10 @@
+{{ define "main" }}
+<header class="page-head">
+  <h1>{{ .Title }}</h1>
+  {{- with .Description }}<p class="lead">{{ . }}</p>{{ end }}
+</header>
+<div class="cards">
+  {{- range .Pages.ByDate.Reverse }}{{ partial "card.html" . }}{{ else }}<p class="muted">Пока пусто.</p>{{ end }}
+</div>
+{{ end }}
+{{ define "scripts" }}{{ if eq .Section "ideas" }}<script src="/js/votes.js" defer></script>{{ end }}{{ end }}
