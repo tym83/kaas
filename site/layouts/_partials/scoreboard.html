@@ -1,0 +1,20 @@
+{{- /* Context: normalized entries. Computed at build time. */ -}}
+{{- $e := . }}
+{{- $biz := 0 }}
+{{- range $e }}{{ if strings.Contains (lower .what) "бизнес-импакт" }}{{ $biz = add $biz 1 }}{{ end }}{{ end }}
+{{- $rows := slice
+  (slice "попыток force-push" (len (where $e "category" "forcepush")))
+  (slice "MVP выпущено" (len (where $e "milestone" "mvp")))
+  (slice "переписываний начато" (len (where $e "milestone" "rewrite")))
+  (slice "статей" (len (where $e "milestone" "article")))
+  (slice "идей" (len (where $e "milestone" "idea")))
+  (slice "раз спросил про бизнес-импакт" $biz) }}
+<section class="score" aria-labelledby="score-h">
+  <h2 id="score-h">Счёт</h2>
+  <ul class="score__list">
+    {{- range $rows }}
+    <li><span class="score__n">{{ index . 1 }}</span><span class="score__l">{{ index . 0 }}</span></li>
+    {{- end }}
+  </ul>
+  <p class="muted small">Считается по логу при сборке сайта.</p>
+</section>

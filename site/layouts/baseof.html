@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ru">
+<head>
+{{ partial "head.html" . }}
+</head>
+<body class="kind-{{ .Kind }} section-{{ .Section | default "home" }}">
+{{ partial "header.html" . }}
+<main id="main" class="wrap">
+{{ block "main" . }}{{ end }}
+</main>
+{{ partial "footer.html" . }}
+<script src="/js/site.js" defer></script>
+{{ block "scripts" . }}{{ end }}
+</body>
+</html>

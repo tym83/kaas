@@ -1,0 +1,5 @@
+{{- $slug := path.Base (strings.TrimSuffix "/" .RelPermalink) }}
+<button type="button" class="vote" data-slug="{{ $slug }}" aria-label="Голосовать за идею">
+  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 4 3 16h18z"/></svg>
+  <span class="vote__l">сделать</span> <span class="vote__n">·</span>
+</button>

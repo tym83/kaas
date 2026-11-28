@@ -1,0 +1,52 @@
+{{- /* Context: dict "e" entry "L" labels. One Slack-like message. */ -}}
+{{- $e := .e }}{{ $L := .L }}
+{{- $bot := ne $e.author "kvaps" }}
+<article class="msg msg--{{ $e.author }}{{ with $e.alert }} msg--{{ . }}{{ end }}" id="m-{{ $e.id }}"
+  data-ch="{{ $e.channel }}" data-cat="{{ $e.category }}" data-where="{{ $e.where }}"
+  data-result="{{ $e.result }}" data-ts="{{ $e.unix }}" data-text="{{ $e.text }}">
+  <div class="msg__av" aria-hidden="true">
+    {{- if eq $e.author "kvaps" }}<img src="/img/kvaps-avatar.jpg" width="36" height="36" alt="" loading="lazy">
+    {{- else if eq $e.author "github" }}{{ partial "icon.html" (index (dict "branch" "fork" "rebase" "fork") $e.gh | default $e.gh) }}
+    {{- else if eq $e.author "alertmanager" }}{{ partial "icon.html" "bell" }}
+    {{- else }}{{ partial "icon.html" "plan" }}{{ end -}}
+  </div>
+  <div class="msg__body">
+    <header class="msg__head">
+      <span class="msg__author">{{ $e.author }}</span>
+      {{- if $bot }}<span class="msg__app">APP</span>{{ end }}
+      <time datetime="{{ $e.t.Format "2006-01-02T15:04:05Z07:00" }}">{{ $e.t.Format "15:04" }}</time>
+      <span class="msg__ch">#{{ $e.channel }}</span>
+    </header>
+    {{- if eq $e.author "alertmanager" }}
+    <div class="alert">
+      <span class="alert__state">{{ if eq $e.alert "resolved" }}RESOLVED{{ else }}FIRING{{ with $e.alertN }}:{{ . }}{{ end }}{{ end }}</span>
+      <p class="alert__text">{{ replaceRE `^\[(FIRING:\d+|RESOLVED)\]\s*` "" $e.what }}</p>
+      {{- with $e.where }}<p class="alert__labels"><code>target={{ . }}</code></p>{{ end }}
+    </div>
+    {{- else if eq $e.author "github" }}
+    <div class="gh">
+      <p class="gh__line"><span class="gh__kind">{{ index $L.gh $e.gh | default $e.gh }}</span>
+        {{- with $e.where }} <code class="gh__repo">{{ . }}</code>{{ end }}
+        {{- with $e.ref }} <code class="gh__ref">{{ . }}</code>{{ end }}</p>
+      <p class="gh__text">{{ $e.what }}</p>
+    </div>
+    {{- else if eq $e.author "aeman" }}
+    <div class="plan"><p>{{ $e.what }}</p></div>
+    {{- else }}
+    <p class="msg__text">{{ $e.what }}</p>
+    {{- end }}
+    <div class="msg__meta">
+      {{- with $e.result }}<span class="badge badge--{{ . }}">{{ index $L.results . | default . }}</span>{{ end }}
+      <span class="tag">{{ index $L.categories $e.category | default $e.category }}</span>
+      {{- if and $e.where (eq $e.author "kvaps") }}<code class="msg__where">{{ $e.where }}</code>{{ end }}
+      {{- with $e.link }}<a class="msg__link" href="{{ . }}">{{ partial "icon.html" "link" }} открыть</a>{{ end }}
+    </div>
+    <details class="msg__thread">
+      <summary>детали</summary>
+      <div class="msg__detail">
+        {{ partial "mood.html" $e.mood }}
+        <p class="msg__seed"><span>seed</span> <code>{{ $e.seed }}</code> <span>id</span> <code>{{ $e.id }}</code></p>
+      </div>
+    </details>
+  </div>
+</article>

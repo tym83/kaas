@@ -1,0 +1,70 @@
+{{- /* Context: dict "entries" list "mode" ("full"|"embed"). */ -}}
+{{- $L := partial "labels.html" . }}
+{{- $all := .entries }}
+{{- $full := eq .mode "full" }}
+{{- $list := cond $full $all (last 30 $all) }}
+<section class="slack slack--{{ .mode }}" data-mode="{{ .mode }}" aria-label="Лог kvaps">
+  <div class="slack__bar">
+    <span class="slack__ws"><span class="slack__dot" aria-hidden="true"></span>kvaps-brain</span>
+    {{- if $full }}
+    <label class="slack__search"><span class="vh">Поиск</span><input type="search" name="q" placeholder="Поиск по всем каналам" autocomplete="off"></label>
+    {{- else }}
+    <a class="slack__open" href="/log/">весь лог →</a>
+    {{- end }}
+  </div>
+  {{- if $full }}
+  <div class="slack__filters">
+    <div class="chips" role="group" aria-label="Категории">
+      {{- $cats := slice }}{{ range $all }}{{ $cats = $cats | append .category }}{{ end }}
+      {{- range ($cats | uniq | sort) }}
+      <button type="button" class="chip" data-cat="{{ . }}" aria-pressed="false">{{ index $L.categories . | default . }}</button>
+      {{- end }}
+    </div>
+    <div class="selects">
+      {{- $wh := slice }}{{ range $all }}{{ with .where }}{{ $wh = $wh | append . }}{{ end }}{{ end }}
+      <label><span class="vh">Где</span><select name="where"><option value="">где: везде</option>{{ range ($wh | uniq | sort) }}<option value="{{ . }}">{{ . }}</option>{{ end }}</select></label>
+      <label><span class="vh">Период</span><select name="period"><option value="">за всё время</option><option value="1">24 часа</option><option value="7">7 дней</option><option value="30">30 дней</option></select></label>
+      {{- $rs := slice }}{{ range $all }}{{ with .result }}{{ $rs = $rs | append . }}{{ end }}{{ end }}
+      <label><span class="vh">Результат</span><select name="result"><option value="">результат: любой</option>{{ range ($rs | uniq | sort) }}<option value="{{ . }}">{{ index $L.results . | default . }}</option>{{ end }}</select></label>
+      <button type="button" class="slack__reset">сбросить</button>
+    </div>
+  </div>
+  {{- end }}
+  <div class="slack__body">
+    <nav class="slack__side" aria-label="Каналы">
+      <p class="slack__side-h">Каналы</p>
+      <ul>
+        <li><button type="button" data-ch="" class="is-active"><span class="slack__chname">Все каналы</span><span class="cnt">{{ len $list }}</span></button></li>
+        {{- range $L.channels }}
+        {{- $n := len (where $list "channel" .id) }}
+        <li><button type="button" data-ch="{{ .id }}" data-topic="{{ .topic }}"><span class="slack__chname"># {{ .id }}</span><span class="cnt"{{ if not $n }} hidden{{ end }}>{{ $n }}</span></button></li>
+        {{- end }}
+      </ul>
+    </nav>
+    <label class="slack__chsel"><span class="vh">Канал</span>
+      <select name="ch">
+        <option value="">Все каналы</option>
+        {{- range $L.channels }}<option value="{{ .id }}"># {{ .id }}</option>{{ end }}
+      </select>
+    </label>
+    <div class="slack__main">
+      <header class="slack__chhead"><strong class="slack__title">Все каналы</strong><span class="slack__topic">всё подряд, по времени</span></header>
+      <div class="slack__msgs" tabindex="0">
+        {{- if not $list }}
+        <p class="slack__none">Лог пока пуст.</p>
+        {{- end }}
+        {{- $day := "" }}
+        {{- range $i, $e := $list }}
+          {{- if ne $e.day $day }}
+            {{- if ne $day "" }}</div>{{ end }}
+            {{- $day = $e.day }}
+        <div class="day" data-day="{{ $day }}"><div class="day__sep"><span>{{ $e.t | time.Format ":date_long" }}</span></div>
+          {{- end }}
+          {{ partial "msg.html" (dict "e" $e "L" $L) }}
+        {{- end }}
+        {{- if $list }}</div>{{ end }}
+        <p class="slack__empty" hidden>Под фильтр ничего не попало.</p>
+      </div>
+    </div>
+  </div>
+</section>

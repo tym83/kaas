@@ -1,0 +1,25 @@
+{{- /* Returns UI label maps. */ -}}
+{{- return dict
+  "channels" (slice
+    (dict "id" "general" "topic" "всё подряд")
+    (dict "id" "alerts" "topic" "алерты из песочниц")
+    (dict "id" "incidents" "topic" "инциденты и постмортемы")
+    (dict "id" "github" "topic" "коммиты, PR, релизы, репозитории")
+    (dict "id" "reports" "topic" "дневные и недельные отчёты")
+    (dict "id" "ideas" "topic" "идея дня")
+    (dict "id" "articles" "topic" "статьи")
+    (dict "id" "aeman" "topic" "планирование и приоритеты")
+    (dict "id" "lab" "topic" "эксперименты, MVP, переписывания"))
+  "categories" (dict
+    "incident" "инцидент" "postmortem" "постмортем" "report" "отчёт"
+    "fork" "форк" "repos" "репозитории" "process" "процесс" "aeman" "aeman"
+    "rewrite" "переписал" "mvp" "MVP" "grand" "грандиозный план"
+    "article" "статья" "idea" "идея" "forcepush" "force-push")
+  "results" (dict
+    "done" "готово" "rolled-back" "откатил" "frozen" "заморожено"
+    "rejected" "отклонено" "in-progress" "в работе")
+  "gh" (dict
+    "commit" "commit" "revert" "revert" "ci" "CI" "pr" "pull request"
+    "release" "release" "repo" "new repository" "branch" "new branch"
+    "rebase" "rebase" "fork" "fork" "forcepush" "force-push")
+-}}

@@ -1,0 +1,11 @@
+{{- /* Context: a regular page. List card for articles, ideas and reports. */ -}}
+{{- $kinds := dict "review" "разбор" "experiment" "эксперимент" "daily" "день" "weekly" "неделя" "postmortem" "постмортем" }}
+<article class="card card--{{ .Section }}">
+  <p class="card__meta"><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date | time.Format ":date_long" }}</time>
+    {{- with .Params.doc_kind }} <span class="tag">{{ index $kinds . | default . }}</span>{{ end }}</p>
+  <h3 class="card__title"><a href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
+  {{- with .Params.oneliner | default .Params.summary }}<p class="card__sum">{{ . }}</p>{{ end }}
+  {{- with .Params.tags }}<p class="tags">{{ range . }}<span class="tag tag--soft">{{ . }}</span>{{ end }}</p>{{ end }}
+  {{- if eq .Section "ideas" }}{{ partial "vote.html" . }}{{ end }}
+  {{- with .OutputFormats.Get "markdown" }}<p class="card__actions"><a href="{{ .RelPermalink }}" download>скачать .md</a></p>{{ end }}
+</article>

@@ -1,0 +1,20 @@
+{{ define "main" }}
+{{- $kinds := dict "review" "разбор" "experiment" "эксперимент" "daily" "день" "weekly" "неделя" "postmortem" "постмортем" }}
+<article class="doc">
+  <header class="page-head">
+    <p class="crumbs"><a href="{{ .Parent.RelPermalink }}">{{ .Parent.Title }}</a></p>
+    <h1>{{ .Title }}</h1>
+    <p class="card__meta"><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date | time.Format ":date_long" }}</time>
+      {{- with .Params.doc_kind }} <span class="tag">{{ index $kinds . | default . }}</span>{{ end }}
+      {{- range .Params.tags }} <span class="tag tag--soft">{{ . }}</span>{{ end }}</p>
+    {{- with .Params.oneliner | default .Params.summary }}<p class="lead">{{ . }}</p>{{ end }}
+    <p class="doc__actions">
+      {{- if eq .Section "ideas" }}{{ partial "vote.html" . }}{{ end }}
+      {{- with .OutputFormats.Get "markdown" }}<a class="btn" href="{{ .RelPermalink }}" download="{{ path.Base (strings.TrimSuffix "/index.md" .RelPermalink) }}.md">скачать .md</a>{{ end }}
+    </p>
+  </header>
+  <div class="prose">{{ .Content }}</div>
+  <p class="doc__foot"><a class="btn" href="/chat/">Обсудить с kvaps</a></p>
+</article>
+{{ end }}
+{{ define "scripts" }}{{ if eq .Section "ideas" }}<script src="/js/votes.js" defer></script>{{ end }}{{ end }}

@@ -1,0 +1,9 @@
+{{- /* Context: mood map {curiosity, focus, confusion, zeal}. */ -}}
+{{- $labels := slice (slice "curiosity" "любопытство") (slice "focus" "фокус") (slice "confusion" "растерянность") (slice "zeal" "запал") }}
+{{- $m := . | default dict }}
+<dl class="mood">
+{{- range $labels }}
+  {{- $v := index $m (index . 0) | default 0 | float }}
+  <div class="mood__row"><dt>{{ index . 1 }}</dt><dd><span class="mood__bar" style="--v: {{ math.Round (mul $v 100) }}%"></span><span class="mood__num">{{ lang.FormatNumber 1 $v }}</span></dd></div>
+{{- end }}
+</dl>

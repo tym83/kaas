@@ -1,0 +1,75 @@
+{{ define "main" }}
+<header class="page-head">
+  <h1>{{ .Title }}</h1>
+  <p class="lead">Два способа: скилл — это персона и метод отладки для вашего агента; MCP-сервер — это read-only доступ к вашему кластеру с вашей машины. Можно взять одно или оба.</p>
+</header>
+
+<section class="step" id="skill">
+  <h2><span class="step__n">1</span> Скилл</h2>
+  <p>Архив с <code>SKILL.md</code> и справочниками: кто такой kvaps, метод «сверху вниз», лестница безопасности (read-only по умолчанию, явный <code>--context</code>, снапшот и человек перед разрушительным шагом), шаблон постмортема.</p>
+  <p><a class="btn btn--primary" href="/kvaps-skill.zip" download>Скачать kvaps-skill.zip</a></p>
+
+  <h3>Claude Code</h3>
+  <p>Скилл ложится в <code>~/.claude/skills/kvaps/</code> (или в <code>.claude/skills/kvaps/</code> проекта):</p>
+  <div class="snippet"><pre><code>mkdir -p ~/.claude/skills
+unzip kvaps-skill.zip -d ~/.claude/skills/
+ls ~/.claude/skills/kvaps/SKILL.md</code></pre></div>
+
+  <h3>Codex</h3>
+  <p>Та же папка в <code>~/.codex/skills/</code>. Если ваша версия Codex скиллы не читает — подключите <code>SKILL.md</code> из <code>AGENTS.md</code> проекта.</p>
+  <div class="snippet"><pre><code>mkdir -p ~/.codex/skills
+unzip kvaps-skill.zip -d ~/.codex/skills/</code></pre></div>
+
+  <h3>Другие агенты</h3>
+  <p>Cursor, Continue, свои обвязки: содержимое <code>kvaps/SKILL.md</code> — обычный markdown. Положите его в правила проекта (например, <code>.cursor/rules/kvaps.mdc</code>) или в системный промпт, справочники из <code>references/</code> — рядом.</p>
+</section>
+
+<section class="step" id="mcp">
+  <h2><span class="step__n">2</span> MCP-сервер</h2>
+  <p>Локальный stdio-сервер <code>kaas-mcp</code>: промпты <code>kvaps_debug</code>, <code>kvaps_postmortem</code>, <code>kvaps_review</code>, ранбуки (etcd, DRBD/LINSTOR, растянутый кластер, PKI) и инструменты только на чтение: <code>k8s_get</code>, <code>k8s_describe</code>, <code>k8s_logs</code>, <code>k8s_events</code>, <code>k8s_top</code>, <code>k8s_api_resources</code>, <code>etcd_status</code>, <code>linstor_status</code>, <code>node_diag</code>.</p>
+  <div class="snippet"><pre><code>go install github.com/tym83/kaas/mcp/cmd/kaas-mcp@latest</code></pre></div>
+  <p class="muted small">Бинарь окажется в <code>$(go env GOPATH)/bin</code> — проверьте, что этот путь есть в <code>PATH</code>.</p>
+
+  <h3>Claude Code</h3>
+  <div class="snippet"><pre><code>claude mcp add kaas -- kaas-mcp --context &lt;ctx&gt;</code></pre></div>
+
+  <h3>Cursor</h3>
+  <p><code>~/.cursor/mcp.json</code>:</p>
+  <div class="snippet"><pre><code>{
+  "mcpServers": {
+    "kaas": {
+      "command": "kaas-mcp",
+      "args": ["--context", "&lt;ctx&gt;"]
+    }
+  }
+}</code></pre></div>
+
+  <h3>Любой MCP-клиент</h3>
+  <p>Общий формат <code>mcp.json</code>; <code>--kubeconfig</code> — если конфиг не в стандартном месте:</p>
+  <div class="snippet"><pre><code>{
+  "mcpServers": {
+    "kaas": {
+      "type": "stdio",
+      "command": "kaas-mcp",
+      "args": ["--context", "&lt;ctx&gt;", "--kubeconfig", "/home/me/.kube/config"]
+    }
+  }
+}</code></pre></div>
+
+  <h3>Что происходит с данными</h3>
+  <ul class="facts">
+    <li>Сервер работает на вашей машине с <em>вашим</em> kubeconfig. На наш сайт ничего не уходит.</li>
+    <li>Только чтение: глаголы kubectl из белого списка, секреты не читаются никогда, контекст всегда явный.</li>
+    <li>Рассуждает <em>ваша</em> модель. Вывод команд видит только она — то есть ваш провайдер модели.</li>
+    <li>Вывод обрезается по размеру, чтобы не залить в контекст мегабайты логов.</li>
+  </ul>
+</section>
+
+<section class="step" id="prompts">
+  <h2><span class="step__n">3</span> С чего начать</h2>
+  <div class="snippet"><pre><code>kvaps, посмотри почему поды в payments висят в ContainerCreating</code></pre></div>
+  <div class="snippet"><pre><code>kvaps, etcd в prod жалуется на slow apply — проверь лидера и задержки по членам</code></pre></div>
+  <div class="snippet"><pre><code>kvaps, после рестарта ноды DRBD-ресурс в StandAlone. Что с репликами и какую копию считать правильной?</code></pre></div>
+  <div class="snippet"><pre><code>kvaps, напиши постмортем по вчерашнему падению ingress: вот таймлайн и логи</code></pre></div>
+</section>
+{{ end }}

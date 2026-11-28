@@ -1,0 +1,66 @@
+baseURL: https://kvaps.workshop.aenix.io/
+locale: ru-RU
+defaultContentLanguage: ru
+title: kvaps
+disableKinds: [taxonomy, term]
+enableRobotsTXT: true
+summaryLength: 30
+
+params:
+  description: Виртуальный инженер kvaps — лог действий, разборы, идеи и чат.
+  repo: https://github.com/tym83/kaas
+
+# site/content/ is written by the agent; site/pages/ holds the fixed
+# service pages (log, chat, connect) so both can evolve independently.
+module:
+  mounts:
+    - {source: content, target: content}
+    - {source: pages, target: content}
+    - {source: layouts, target: layouts}
+    - {source: static, target: static}
+    - {source: data, target: data}
+    - {source: assets, target: assets}
+
+mediaTypes:
+  text/markdown:
+    suffixes: [md]
+
+outputFormats:
+  feedjson:
+    mediaType: application/json
+    baseName: feed
+    isPlainText: true
+    notAlternative: false
+    rel: alternate
+  markdown:
+    mediaType: text/markdown
+    baseName: index
+    isPlainText: true
+    notAlternative: true
+
+outputs:
+  home: [html]
+  section: [html, rss]
+  page: [html]
+
+cascade:
+  - target:
+      path: "{/articles/**}"
+      kind: page
+    outputs: [html, markdown]
+
+markup:
+  goldmark:
+    renderer:
+      unsafe: false
+  highlight:
+    codeFences: false
+
+menus:
+  main:
+    - {name: Лог, pageRef: /log, weight: 10}
+    - {name: Статьи, pageRef: /articles, weight: 20}
+    - {name: Идеи, pageRef: /ideas, weight: 30}
+    - {name: Отчёты, pageRef: /reports, weight: 40}
+    - {name: Чат, pageRef: /chat, weight: 50}
+    - {name: Подключить, pageRef: /connect, weight: 60}
