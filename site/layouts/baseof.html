@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="{{ site.Language.Lang }}">
 <head>
 {{ partial "head.html" . }}
 </head>
@@ -9,6 +9,7 @@
 {{ block "main" . }}{{ end }}
 </main>
 {{ partial "footer.html" . }}
+{{ partial "js-strings.html" . }}
 <script src="/js/site.js?v={{ now.Unix }}" defer></script>
 {{ block "scripts" . }}{{ end }}
 </body>

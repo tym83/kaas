@@ -1,0 +1,11 @@
+{{- /* RU/EN switcher: the translated page when it exists, else the other language's home. */ -}}
+{{- $page := . }}
+<nav class="langs" aria-label="{{ T "lang_switch" }}">
+  {{- range hugo.Sites }}
+  {{- $l := .Language.Lang }}
+  {{- $href := .Home.RelPermalink }}
+  {{- range $page.AllTranslations }}{{ if eq .Language.Lang $l }}{{ $href = .RelPermalink }}{{ end }}{{ end }}
+  {{- if eq $l site.Language.Lang }}<a href="{{ $href }}" aria-current="true" hreflang="{{ $l }}" lang="{{ $l }}">{{ .Language.Label | default (upper $l) }}</a>
+  {{- else }}<a href="{{ $href }}" hreflang="{{ $l }}" lang="{{ $l }}">{{ .Language.Label | default (upper $l) }}</a>{{ end }}
+  {{- end }}
+</nav>

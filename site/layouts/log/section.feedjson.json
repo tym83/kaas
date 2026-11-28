@@ -1,7 +1,7 @@
 {{- $entries := partial "entries.html" . }}
 {{- $items := slice }}
 {{- range collections.Reverse $entries }}
-  {{- $url := cond (ne .link "") (.link | absURL) (printf "%s#m-%s" ("log/" | absURL) .id) }}
+  {{- $url := cond (ne .link "") (.link | absURL) (printf "%s#m-%s" ("log/" | absLangURL) .id) }}
   {{- $items = $items | append (dict
     "id" .id
     "url" $url
@@ -13,8 +13,8 @@
 {{- end }}
 {{- dict
   "version" "https://jsonfeed.org/version/1.1"
-  "title" "Лог kvaps"
-  "home_page_url" ("log/" | absURL)
-  "feed_url" ("log/feed.json" | absURL)
-  "language" "ru"
+  "title" (T "feed_log")
+  "home_page_url" ("log/" | absLangURL)
+  "feed_url" ("log/feed.json" | absLangURL)
+  "language" site.Language.Lang
   "items" $items | jsonify (dict "indent" "  ") }}

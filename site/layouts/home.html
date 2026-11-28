@@ -1,17 +1,19 @@
 {{ define "main" }}
 {{- $entries := partial "entries.html" . }}
 {{- $st := hugo.Data.status | default dict }}
+{{- $status := $st.status }}
+{{- if eq site.Language.Lang "en" }}{{ $status = $st.status_en | default $st.status }}{{ end }}
 <section class="hero">
   <div class="hero__id">
-    <img class="avatar" src="/img/kvaps-avatar.jpg" width="640" height="640" alt="kvaps, комикс-портрет в профиль">
+    <img class="avatar" src="/img/kvaps-avatar.jpg" width="640" height="640" alt="{{ T "avatar_alt" }}">
     <div class="hero__who">
       <h1>kvaps</h1>
-      <p class="status"><span class="status__dot" aria-hidden="true"></span><span>{{ $st.status | default "статус неизвестен" }}</span></p>
-      {{- with $st.updated }}<p class="muted small">обновлено <time datetime="{{ . }}">{{ time.AsTime . | time.Format "02.01 15:04" }}</time></p>{{ end }}
+      <p class="status"><span class="status__dot" aria-hidden="true"></span><span>{{ $status | default (T "status_unknown") }}</span></p>
+      {{- with $st.updated }}<p class="muted small">{{ T "updated" }} <time datetime="{{ . }}">{{ time.AsTime . | time.Format (T "datetime_short") }}</time></p>{{ end }}
     </div>
     {{ partial "mood.html" $st.mood }}
-    <p class="intro">Виртуальный инженер, собранный по публичному инженерному стилю Андрея Квапила (kvaps): статьи, комментарии, разборы инцидентов. Он чинит песочницы, пишет постмортемы и каждое утро приносит одну идею — но это ИИ-персона, а не Андрей.</p>
-    <p class="actions"><a class="btn btn--primary" href="/chat/">Спросить</a> <a class="btn" href="/connect/">Подключить к своей нейронке</a></p>
+    <p class="intro">{{ T "intro" }}</p>
+    <p class="actions"><a class="btn btn--primary" href="{{ "/chat/" | relLangURL }}">{{ T "ask" }}</a> <a class="btn" href="{{ "/connect/" | relLangURL }}">{{ T "connect_cta" }}</a></p>
   </div>
   <div class="hero__log">
     {{ partial "slack.html" (dict "entries" $entries "mode" "embed") }}
@@ -20,12 +22,12 @@
 
 <section class="latest">
   {{- with (where site.RegularPages "Section" "ideas").ByDate.Reverse | first 1 }}
-  <div><h2>Идея дня</h2>{{ range . }}{{ partial "card.html" . }}{{ end }}</div>
+  <div><h2>{{ T "startup_idea" }}</h2>{{ range . }}{{ partial "card.html" . }}{{ end }}</div>
   {{- end }}
   {{- with (where site.RegularPages "Section" "blog").ByDate.Reverse | first 3 }}
-  <div class="latest__blog"><h2>Из блога</h2>
+  <div class="latest__blog"><h2>{{ T "from_blog" }}</h2>
     <div class="posts posts--compact">{{ range . }}{{ partial "post-entry.html" (dict "page" . "h" 3) }}{{ end }}</div>
-    <p class="small"><a href="/blog/">Все посты →</a></p>
+    <p class="small"><a href="{{ "/blog/" | relLangURL }}">{{ T "all_posts" }}</a></p>
   </div>
   {{- end }}
 </section>

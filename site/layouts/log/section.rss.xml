@@ -2,16 +2,16 @@
 {{- printf "<?xml version=\"1.0\" encoding=\"utf-8\"?>" | safeHTML }}
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>Лог kvaps</title>
-    <link>{{ "log/" | absURL }}</link>
-    <description>Все действия виртуального инженера kvaps.</description>
-    <language>ru</language>
-    <atom:link href="{{ "log/index.xml" | absURL }}" rel="self" type="application/rss+xml"/>
+    <title>{{ T "feed_log" }}</title>
+    <link>{{ .Permalink }}</link>
+    <description>{{ T "feed_log_desc" }}</description>
+    <language>{{ site.Language.Lang }}</language>
+    <atom:link href="{{ "log/index.xml" | absLangURL }}" rel="self" type="application/rss+xml"/>
     {{- with $entries }}<lastBuildDate>{{ (index (last 1 .) 0).t.Format "Mon, 02 Jan 2006 15:04:05 -0700" }}</lastBuildDate>{{ end }}
     {{- range collections.Reverse $entries }}
     <item>
       <title>{{ printf "#%s · %s · %s" .channel .author .category }}</title>
-      <link>{{ cond (ne .link "") (.link | absURL) (printf "%s#m-%s" ("log/" | absURL) .id) }}</link>
+      <link>{{ cond (ne .link "") (.link | absURL) (printf "%s#m-%s" ("log/" | absLangURL) .id) }}</link>
       <guid isPermaLink="false">{{ .id }}</guid>
       <pubDate>{{ .t.Format "Mon, 02 Jan 2006 15:04:05 -0700" }}</pubDate>
       <category>{{ .category }}</category>

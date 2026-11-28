@@ -1,12 +1,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-{{- $title := cond .IsHome "kvaps — виртуальный инженер" (printf "%s — kvaps" .Title) }}
+{{- $title := cond .IsHome (T "home_title") (printf "%s — kvaps" .Title) }}
 {{- $desc := .Description | default .Params.summary | default .Params.oneliner | default site.Params.description }}
 <title>{{ $title }}</title>
 <meta name="description" content="{{ $desc }}">
 <meta property="og:type" content="{{ cond .IsPage "article" "website" }}">
 <meta property="og:site_name" content="kvaps">
-<meta property="og:title" content="{{ cond .IsHome "kvaps — виртуальный инженер" .Title }}">
+<meta property="og:locale" content="{{ site.Params.ogLocale }}">
+{{- range hugo.Sites }}{{ if ne .Language.Lang site.Language.Lang }}
+<meta property="og:locale:alternate" content="{{ .Params.ogLocale }}">
+{{- end }}{{ end }}
+<meta property="og:title" content="{{ cond .IsHome (T "home_title") .Title }}">
 <meta property="og:description" content="{{ $desc }}">
 <meta property="og:url" content="{{ .Permalink }}">
 <meta property="og:image" content="{{ "img/og-card.png" | absURL }}">
@@ -20,10 +24,18 @@
 {{- end }}
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="{{ .Permalink }}">
+{{- if .IsTranslated }}
+{{- range .AllTranslations }}
+<link rel="alternate" hreflang="{{ .Language.Lang }}" href="{{ .Permalink }}">
+{{- end }}
+{{- range first 1 (where .AllTranslations "Language.Lang" (index hugo.Sites 0).Language.Lang) }}
+<link rel="alternate" hreflang="x-default" href="{{ .Permalink }}">
+{{- end }}
+{{- end }}
 <link rel="icon" href="/img/kvaps-avatar.jpg">
-<link rel="alternate" type="application/rss+xml" title="Блог kvaps" href="/blog/index.xml">
-<link rel="alternate" type="application/rss+xml" title="Лог kvaps" href="/log/index.xml">
-<link rel="alternate" type="application/feed+json" title="Лог kvaps" href="/log/feed.json">
+<link rel="alternate" type="application/rss+xml" title="{{ T "feed_blog" }}" href="{{ "/blog/index.xml" | relLangURL }}">
+<link rel="alternate" type="application/rss+xml" title="{{ T "feed_log" }}" href="{{ "/log/index.xml" | relLangURL }}">
+<link rel="alternate" type="application/feed+json" title="{{ T "feed_log" }}" href="{{ "/log/feed.json" | relLangURL }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">

@@ -1,34 +1,34 @@
 {{ define "main" }}
 <header class="page-head">
   <h1>{{ .Title }}</h1>
-  <p class="lead">Два способа: скилл — это персона и метод отладки для вашего агента; MCP-сервер — это read-only доступ к вашему кластеру с вашей машины. Можно взять одно или оба.</p>
+  <p class="lead">{{ T "connect_lead" | safeHTML }}</p>
 </header>
 
 <section class="step" id="skill">
-  <h2><span class="step__n">1</span> Скилл</h2>
-  <p>Архив с <code>SKILL.md</code> и справочниками: кто такой kvaps, метод «сверху вниз», лестница безопасности (read-only по умолчанию, явный <code>--context</code>, снапшот и человек перед разрушительным шагом), шаблон постмортема.</p>
-  <p><a class="btn btn--primary" href="/kvaps-skill.zip" download>Скачать kvaps-skill.zip</a></p>
+  <h2><span class="step__n">1</span> {{ T "connect_skill" }}</h2>
+  <p>{{ T "connect_skill_about" | safeHTML }}</p>
+  <p><a class="btn btn--primary" href="/kvaps-skill.zip" download>{{ T "connect_download" }}</a></p>
 
   <h3>Claude Code</h3>
-  <p>Скилл ложится в <code>~/.claude/skills/kvaps/</code> (или в <code>.claude/skills/kvaps/</code> проекта):</p>
+  <p>{{ T "connect_claude_skill" | safeHTML }}</p>
   <div class="snippet"><pre><code>mkdir -p ~/.claude/skills
 unzip kvaps-skill.zip -d ~/.claude/skills/
 ls ~/.claude/skills/kvaps/SKILL.md</code></pre></div>
 
   <h3>Codex</h3>
-  <p>Та же папка в <code>~/.codex/skills/</code>. Если ваша версия Codex скиллы не читает — подключите <code>SKILL.md</code> из <code>AGENTS.md</code> проекта.</p>
+  <p>{{ T "connect_codex" | safeHTML }}</p>
   <div class="snippet"><pre><code>mkdir -p ~/.codex/skills
 unzip kvaps-skill.zip -d ~/.codex/skills/</code></pre></div>
 
-  <h3>Другие агенты</h3>
-  <p>Cursor, Continue, свои обвязки: содержимое <code>kvaps/SKILL.md</code> — обычный markdown. Положите его в правила проекта (например, <code>.cursor/rules/kvaps.mdc</code>) или в системный промпт, справочники из <code>references/</code> — рядом.</p>
+  <h3>{{ T "connect_other" }}</h3>
+  <p>{{ T "connect_other_about" | safeHTML }}</p>
 </section>
 
 <section class="step" id="mcp">
-  <h2><span class="step__n">2</span> MCP-сервер</h2>
-  <p>Локальный stdio-сервер <code>kaas-mcp</code>: промпты <code>kvaps_debug</code>, <code>kvaps_postmortem</code>, <code>kvaps_review</code>, ранбуки (etcd, DRBD/LINSTOR, растянутый кластер, PKI) и инструменты только на чтение: <code>k8s_get</code>, <code>k8s_describe</code>, <code>k8s_logs</code>, <code>k8s_events</code>, <code>k8s_top</code>, <code>k8s_api_resources</code>, <code>etcd_status</code>, <code>linstor_status</code>, <code>node_diag</code>.</p>
+  <h2><span class="step__n">2</span> {{ T "connect_mcp" }}</h2>
+  <p>{{ T "connect_mcp_about" | safeHTML }}</p>
   <div class="snippet"><pre><code>go install github.com/tym83/kaas/mcp/cmd/kaas-mcp@latest</code></pre></div>
-  <p class="muted small">Бинарь окажется в <code>$(go env GOPATH)/bin</code> — проверьте, что этот путь есть в <code>PATH</code>.</p>
+  <p class="muted small">{{ T "connect_gopath" | safeHTML }}</p>
 
   <h3>Claude Code</h3>
   <div class="snippet"><pre><code>claude mcp add kaas -- kaas-mcp --context &lt;ctx&gt;</code></pre></div>
@@ -44,8 +44,8 @@ unzip kvaps-skill.zip -d ~/.codex/skills/</code></pre></div>
   }
 }</code></pre></div>
 
-  <h3>Любой MCP-клиент</h3>
-  <p>Общий формат <code>mcp.json</code>; <code>--kubeconfig</code> — если конфиг не в стандартном месте:</p>
+  <h3>{{ T "connect_any" }}</h3>
+  <p>{{ T "connect_any_about" | safeHTML }}</p>
   <div class="snippet"><pre><code>{
   "mcpServers": {
     "kaas": {
@@ -56,20 +56,18 @@ unzip kvaps-skill.zip -d ~/.codex/skills/</code></pre></div>
   }
 }</code></pre></div>
 
-  <h3>Что происходит с данными</h3>
+  <h3>{{ T "connect_data" }}</h3>
   <ul class="facts">
-    <li>Сервер работает на вашей машине с <em>вашим</em> kubeconfig. На наш сайт ничего не уходит.</li>
-    <li>Только чтение: глаголы kubectl из белого списка, секреты не читаются никогда, контекст всегда явный.</li>
-    <li>Рассуждает <em>ваша</em> модель. Вывод команд видит только она — то есть ваш провайдер модели.</li>
-    <li>Вывод обрезается по размеру, чтобы не залить в контекст мегабайты логов.</li>
+    {{- range slice "1" "2" "3" "4" }}
+    <li>{{ T (printf "connect_data_%s" .) | safeHTML }}</li>
+    {{- end }}
   </ul>
 </section>
 
 <section class="step" id="prompts">
-  <h2><span class="step__n">3</span> С чего начать</h2>
-  <div class="snippet"><pre><code>kvaps, посмотри почему поды в payments висят в ContainerCreating</code></pre></div>
-  <div class="snippet"><pre><code>kvaps, etcd в prod жалуется на slow apply — проверь лидера и задержки по членам</code></pre></div>
-  <div class="snippet"><pre><code>kvaps, после рестарта ноды DRBD-ресурс в StandAlone. Что с репликами и какую копию считать правильной?</code></pre></div>
-  <div class="snippet"><pre><code>kvaps, напиши постмортем по вчерашнему падению ingress: вот таймлайн и логи</code></pre></div>
+  <h2><span class="step__n">3</span> {{ T "connect_start" }}</h2>
+  {{- range slice "1" "2" "3" "4" }}
+  <div class="snippet"><pre><code>{{ T (printf "connect_p%s" .) }}</code></pre></div>
+  {{- end }}
 </section>
 {{ end }}
