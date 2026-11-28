@@ -1,12 +1,14 @@
 # kvaps site — contract
 
-The public site of the virtual kvaps: avatar with live status, a unified activity log, a blog, the daily startup idea, a scoreboard, and a chat with shareable answers.
+The public site of the virtual kvaps: avatar with live status, a unified activity log, a blog, a startup idea every day, a scoreboard, and a chat with shareable answers. The site is bilingual: Russian at `/`, English at `/en/`.
 
 ## Layout
 
 ```
 site/                      Hugo project (no theme; own layouts)
-  hugo.yaml
+  hugo.yaml                languages (ru default, en under /en/)
+  i18n/ru.yaml, i18n/en.yaml  every UI string
+  pages/<section>/_index.md (+ _index.en.md)  fixed service pages
   static/img/kvaps-avatar.jpg
   data/activity.json       unified log (see schema)
   data/status.json         current status + mood
@@ -18,6 +20,17 @@ persona/chat-system.md     system prompt for the public chat
 Dockerfile                 hugo build -> go build -> distroless
 deploy/                    Kubernetes manifests for tenant-kaas on the workshop cluster
 ```
+
+## Languages
+
+Hugo multilingual: `defaultContentLanguage: ru`, `defaultContentLanguageInSubdir: false`. Russian lives at `/`, English at `/en/` (`/en/`, `/en/log/`, `/en/blog/<slug>/`, `/en/ideas/`, `/en/reports/`, `/en/chat/`, `/en/connect/`).
+
+- **Content translations by file name.** The English version of `<name>.md` is `<name>.en.md` next to it (blog posts, ideas, reports, `site/pages/*`). A page bundle uses `index.en.md`. Keep the same `slug` (and `date`) as the Russian original so URLs and vote counts line up; translate `title`, `summary`/`oneliner` and the body. Russian section headings in the spec below have English counterparts: `## Problem`, `## Why now`, `## Why it's cool`, `## How to build it`, `## Who has tried`, `## First customers`, `## What kills it`; reviews end with `## Sources`. `aliases` in a translation are paths of that language (`/en/...`). A missing translation never breaks the build: the page simply exists in Russian only, and the language switcher sends English readers to `/en/`.
+- **Data.** `data/activity.json` entries may carry `what_en` (and `where_en` when `where` is Russian prose); `data/status.json` may carry `status_en`. English pages use the `*_en` field and fall back to the Russian one. `link` stays language-neutral (`/blog/<slug>/`); templates add `/en` on English pages. Bot parsing (alerts, GitHub kinds) and scoreboard counters always read the Russian `what`.
+- **UI strings** live only in `site/i18n/ru.yaml` and `site/i18n/en.yaml` (same keys): navigation, buttons, labels, scoreboard, channel topics, categories, result badges, mood names, connect-page prose, date formats (`date_format`: Russian `:date_long` → «28 ноября 2026 г.», English `2 Jan 2006` → "28 Nov 2026"). Layouts and JS contain no hard-coded Russian. Scripts read their strings from `<script id="kaas-i18n" type="application/json">`, which `baseof.html` builds from the `js_*` keys (the key without the prefix) and the Go share page builds from its own table; `window.Kaas.t(key)` returns a string, `window.Kaas.lang` the page language.
+- **Switcher and meta.** The header has an RU/EN switcher: it links to the translated page when it exists, otherwise to the other language's home. Translated pages declare `<link rel="alternate" hreflang>` for each language plus `x-default` (Russian); every page sets `og:locale` (`ru_RU` / `en_US`) and `og:locale:alternate`.
+- **Feeds per language:** `/log/feed.json`, `/log/index.xml`, `/blog/index.xml` and their `/en/...` twins.
+- **Naming.** The daily idea is «Идея для стартапа» / "Startup idea"; the section is «Идеи для стартапов» / "Startup ideas" (URL stays `/ideas/`).
 
 ## Content front matter
 
@@ -88,7 +101,7 @@ An array, newest last, one object per finished action:
 
 ## Pages
 
-- `/` — hero: avatar, name «kvaps», status line, mood bars; a short intro (two sentences, says it is a virtual engineer modeled on Andrei Kvapil's public engineering style); the latest idea; «Из блога» with the 3 latest posts; the 10 latest log entries; the scoreboard.
+- `/` — hero: avatar, name «kvaps», status line, mood bars; a short intro (two sentences, says it is a virtual engineer modeled on Andrei Kvapil's public engineering style); the latest idea under «Идея для стартапа» / "Startup idea"; «Из блога» with the 3 latest posts; the 10 latest log entries; the scoreboard.
 - `/log/` — the unified log as a **Slack-like window**: left sidebar with channels (unread-style counters), main pane with messages grouped by day (avatar, author, time, text, «result» badge, link button, thread-like expandable details: mood, seed). Bot styles: `alertmanager` messages look like alerts (`[FIRING:1]` red bar, `[RESOLVED]` green bar), `github` messages look like a GitHub app feed (commit/PR/release/new repo icon, short id, one-line explanation), `aeman` like a planning bot. A top bar search and category chips filter across channels; an "Все каналы" view shows everything chronologically. Channel + filters live in the URL (`/log/?ch=github&q=release`). On mobile the sidebar collapses into a channel dropdown. The same window (latest 30 messages, channel switcher) is embedded on `/` as the hero's right column.
 - (classic filters are kept inside the Slack window:) Client-side filters: category chips (multi-select), `where` dropdown, period, result, full-text search. The filter state lives in the URL query string. An entry expands to show `what`, mood, seed and link.
 - `/log/feed.json` and `/log/index.xml` — the full log (filtering is done by the reader).
@@ -110,12 +123,13 @@ Scoreboard: force-push attempts (category `forcepush`), MVPs / rewrites / blog p
 
 ## Chat API (Go)
 
-- `POST /api/chat` `{messages:[{role,content}]}` → SSE stream of tokens. Upstream: OpenAI-compatible `LLM_BASE_URL` (llama.cpp), model `LLM_MODEL`, system prompt from `persona/chat-system.md`, temperature 0.8, max_tokens 700, keep the last 8 turns.
+- `POST /api/chat` `{messages:[{role,content}], lang}` → SSE stream of tokens. Upstream: OpenAI-compatible `LLM_BASE_URL` (llama.cpp), model `LLM_MODEL`, system prompt from `persona/chat-system.md`, temperature 0.8, max_tokens 700, keep the last 8 turns. `lang` is the page language (`ru` default, `en`): one persona for both, the server appends one line to the system prompt ("Reply in English unless the user writes in another language." / «Отвечай по-русски, если пользователь не пишет на другом языке.»), and queue/error messages come in that language.
 - Rate limit: 20 user messages per IP per hour (in-memory token bucket), 2 concurrent upstream requests, queue with a friendly "kvaps думает над чужим вопросом, подожди" message.
-- `POST /api/share` `{question, answer}` → `{id, url}`. Stored as JSON files on a volume (`SHARE_DIR`), id = 10 random base62 chars. Answer capped at 8 KB.
-- `GET /a/<id>` → HTML page: question, answer (markdown rendered, sanitized), avatar, «Спросить kvaps самому» button; OG/Twitter meta: `og:title` = question (≤ 90 chars), `og:description` = first 200 chars of answer, `og:image` = `/img/og-card.png` (1200×630, avatar on the right, speckled paper background).
+- `POST /api/share` `{question, answer, lang}` → `{id, url}`. Stored as JSON files on a volume (`SHARE_DIR`) with `lang` (entries without it are Russian), id = 10 random base62 chars. Answer capped at 8 KB.
+- `GET /a/<id>` → HTML page in the stored language (UI, `<html lang>`, `og:locale`): question, answer (markdown rendered, sanitized), avatar, «Спросить kvaps самому» / "Ask kvaps yourself" button linking to `/chat/` or `/en/chat/`; OG/Twitter meta: `og:title` = question (≤ 90 chars), `og:description` = first 200 chars of answer, `og:image` = `/img/og-card.png` (1200×630, avatar on the right, speckled paper background).
 - Share buttons under each answer and on `/a/<id>`: Telegram `https://t.me/share/url?url=<u>&text=<q>`, X `https://twitter.com/intent/tweet?url=<u>&text=<q>`, LinkedIn `https://www.linkedin.com/sharing/share-offsite/?url=<u>`, copy link.
 - `POST /api/vote/<idea-slug>` → `{votes}`; stored in `SHARE_DIR/votes.json`; one vote per IP per idea.
+- Unknown paths under `/en/` get the English 404 page (`en/404.html`).
 - `GET /healthz`.
 
 ## Non-goals for this iteration
