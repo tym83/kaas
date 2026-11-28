@@ -1,0 +1,28 @@
+---
+# The app chart users order from the dashboard (kind Kvaps).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmChart
+metadata:
+  name: kvaps
+  namespace: cozy-public
+spec:
+  interval: 5m
+  chart: ./cozystack/packages/apps/kvaps
+  sourceRef:
+    kind: GitRepository
+    name: kvaps
+  reconcileStrategy: Revision
+---
+# The plain Helm chart (charts/kaas) the app renders as its -system release.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmChart
+metadata:
+  name: kvaps-kaas
+  namespace: cozy-public
+spec:
+  interval: 5m
+  chart: ./charts/kaas
+  sourceRef:
+    kind: GitRepository
+    name: kvaps
+  reconcileStrategy: Revision

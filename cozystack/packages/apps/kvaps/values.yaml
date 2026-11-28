@@ -1,0 +1,61 @@
+## @name {string} - App name. The release is kvaps-<name> and its workloads kvaps-<name>-system, -guard and -model, which must fit the 53-character Helm release name limit.
+## @maxLength 32
+
+##
+## @section Chat model
+##
+
+## @enum {string} ChatMode - Where the chat model runs.
+## @value external
+## @value bundled
+
+## @typedef {struct} Chat - Chat model configuration.
+## @field {ChatMode} mode="external" - external: an OpenAI-compatible server at url; bundled: gpt-oss-20b on llama.cpp inside the app (CPU, about 13 GiB of RAM and a 40 GiB volume).
+## @field {string} url="" - Base URL of the external model, e.g. http://llm-gptoss.tenant-kaas.svc:8080. Required when mode is external.
+## @field {string} model="gpt-oss-20b" - Model name sent to the server.
+
+## @param {Chat} chat - Chat model.
+chat:
+  mode: external
+  url: ""
+  model: gpt-oss-20b
+
+## @param {bool} guard=true - Run the Llama Guard 3 1B classifier in front of and behind the chat model.
+guard: true
+
+##
+## @section Agent
+##
+
+## @enum {string} Writer - Model for the long texts (ideas, reports, blog posts).
+## @value none
+## @value kimi-cli
+
+## @param {Writer} writer="none" - none: the chat model writes everything and the blog stays off; kimi-cli: the Kimi Code CLI, logged in once with kimi-login.
+writer: none
+
+## @param {string} githubOrg="" - GitHub org whose public repositories the agent watches. Empty: the built-in default repositories.
+githubOrg: ""
+
+## @param {bool} blog=false - Short deep-dive blog posts about twice a week. Needs a writer.
+blog: false
+
+##
+## @section Resources
+##
+
+## @enum {string} ResourcesPreset - Sizing of the site, the agent and the guard.
+## @value small
+## @value medium
+## @value large
+
+## @param {ResourcesPreset} resourcesPreset="small" - Sizing of the site, the agent and the guard (the bundled model has its own fixed size).
+resourcesPreset: small
+
+## @param {string} storageClass="" - StorageClass for the data and model volumes. Empty: the cluster default.
+## @immutable
+## @x-cozystack-options {source: storageclass}
+storageClass: ""
+
+## @param {string} [host] - Hostname for external access. Empty: the app name as a subdomain of the tenant host.
+host: ""

@@ -1,0 +1,86 @@
+{{- $host := include "kvaps.host" . }}
+{{- $ingress := .Values._namespace.ingress | default "" }}
+{{- $gateway := .Values._namespace.gateway | default "" }}
+{{- $cluster := .Values._cluster | default dict }}
+{{- $solver := (index $cluster "solver") | default "http01" }}
+{{- $clusterIssuer := (index $cluster "issuer-name") | default "letsencrypt-prod" }}
+{{- $wildcardSecret := (index $cluster "wildcard-secret-name") | default "" }}
+{{- $preset := index (include "kvaps.presets" . | fromYaml) .Values.resourcesPreset }}
+{{- $bundled := eq .Values.chat.mode "bundled" }}
+{{- if and (not $bundled) (not .Values.chat.url) }}
+{{- fail "chat.url is required when chat.mode is external" }}
+{{- end }}
+{{- if and (not $gateway) (not $ingress) }}
+{{- fail "the tenant has no ingress: enable ingress on this tenant or a parent" }}
+{{- end }}
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: {{ .Release.Name }}-system
+  labels:
+    sharding.fluxcd.io/key: tenants
+spec:
+  chartRef:
+    kind: HelmChart
+    name: kvaps-kaas
+    namespace: cozy-public
+  interval: 5m
+  timeout: 15m
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    remediation:
+      retries: -1
+  values:
+    fullnameOverride: {{ .Release.Name }}
+    publicURL: https://{{ $host }}
+    chat:
+      {{- if not $bundled }}
+      baseUrl: {{ .Values.chat.url | quote }}
+      {{- end }}
+      model: {{ .Values.chat.model | quote }}
+    model:
+      enabled: {{ $bundled }}
+      {{- with .Values.storageClass }}
+      persistence:
+        storageClass: {{ . }}
+      {{- end }}
+    guard:
+      enabled: {{ .Values.guard }}
+      resources:
+        {{- toYaml $preset.guard | nindent 8 }}
+      {{- with .Values.storageClass }}
+      persistence:
+        storageClass: {{ . }}
+      {{- end }}
+    site:
+      resources:
+        {{- toYaml $preset.site | nindent 8 }}
+    agent:
+      blog: {{ .Values.blog }}
+      githubOrg: {{ .Values.githubOrg | quote }}
+      resources:
+        {{- toYaml $preset.agent | nindent 8 }}
+    writer:
+      mode: {{ .Values.writer }}
+    {{- with .Values.storageClass }}
+    persistence:
+      storageClass: {{ . }}
+    {{- end }}
+    ingress:
+      enabled: {{ not $gateway }}
+      className: {{ $ingress | quote }}
+      host: {{ $host | quote }}
+      annotations:
+        nginx.ingress.kubernetes.io/proxy-buffering: "off"
+        nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+        {{- if and (not $wildcardSecret) (eq $solver "http01") }}
+        acme.cert-manager.io/http01-ingress-ingressclassname: {{ $ingress | quote }}
+        {{- end }}
+      tls:
+        enabled: true
+        secretName: {{ .Release.Name }}-tls
+        {{- if not $wildcardSecret }}
+        clusterIssuer: {{ $clusterIssuer }}
+        {{- end }}

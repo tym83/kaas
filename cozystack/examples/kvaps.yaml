@@ -1,0 +1,18 @@
+---
+# A kvaps in a tenant, talking to a chat model that already runs elsewhere.
+# The site comes up at https://kvaps-demo.<tenant host>.
+apiVersion: apps.cozystack.io/v1alpha1
+kind: Kvaps
+metadata:
+  name: demo
+  namespace: tenant-kaastest
+spec:
+  chat:
+    mode: external
+    url: http://llm-gptoss.tenant-kaas.svc:8080
+    model: gpt-oss-20b
+  guard: true
+  writer: none
+  githubOrg: kvaps-lab
+  blog: false
+  resourcesPreset: small

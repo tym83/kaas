@@ -1,0 +1,44 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Release.Name }}-dashboard-resources
+rules:
+  - apiGroups: [""]
+    resources: [services]
+    resourceNames: [{{ .Release.Name }}]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    resourceNames: [{{ .Release.Name }}]
+    verbs: [get, list, watch]
+  - apiGroups: [cozystack.io]
+    resources: [workloadmonitors]
+    resourceNames: [{{ .Release.Name }}]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ .Release.Name }}-dashboard-resources
+subjects:
+  {{- include "kvaps.dashboardSubjects" . | indent 2 }}
+roleRef:
+  kind: Role
+  name: {{ .Release.Name }}-dashboard-resources
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: cozystack.io/v1alpha1
+kind: WorkloadMonitor
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    workloads.cozystack.io/resource-preset: {{ .Values.resourcesPreset | quote }}
+spec:
+  minReplicas: 1
+  replicas: 1
+  kind: kvaps
+  type: kvaps
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}-system
+    app.kubernetes.io/component: site
+  version: {{ .Chart.AppVersion }}

@@ -1,0 +1,34 @@
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: kvaps
+  namespace: cozy-public
+spec:
+  interval: 1m0s
+  ref:
+    branch: main
+  timeout: 60s
+  url: https://github.com/tym83/kaas.git
+  # Only the charts: the catalog and the kaas chart it wraps.
+  ignore: |
+    /*
+    !/charts/
+    !/cozystack/
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kvaps
+  namespace: cozy-system
+spec:
+  interval: 5m
+  targetNamespace: cozy-system
+  chart:
+    spec:
+      chart: ./cozystack/packages/core/platform
+      sourceRef:
+        kind: GitRepository
+        name: kvaps
+        namespace: cozy-public
+      reconcileStrategy: Revision
