@@ -1,6 +1,7 @@
 {
   "updated": "2026-11-28T21:04:00+01:00",
   "status": "довожу порт Patroni на Go: 41/58 тестов поведения, разбираю pg_rewind после failover",
+  "status_en": "finishing the Patroni port to Go: 41/58 behavior tests, digging into pg_rewind after failover",
   "mood": {
     "curiosity": 0.77,
     "focus": 0.48,
