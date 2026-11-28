@@ -1,0 +1,59 @@
+name: chart
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  HELM_VERSION: v3.22.1
+  KUBECONFORM_VERSION: v0.8.0
+  YQ_VERSION: v4.53.6
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - name: Install kubeconform and yq
+        run: |
+          set -eu
+          mkdir -p "$HOME/bin"
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar -xz -C "$HOME/bin" kubeconform
+          curl -fsSL -o "$HOME/bin/yq" "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64"
+          chmod +x "$HOME/bin/yq"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - name: Lint, render and validate
+        run: scripts/chart-check.sh
+
+  publish:
+    if: github.event_name == 'push'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - name: Push the chart to oci://ghcr.io/tym83/charts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          version="$(yq -r .version charts/kaas/Chart.yaml)"
+          echo "$GH_TOKEN" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+          # A released version is immutable: bump charts/kaas/Chart.yaml to publish again.
+          if helm show chart "oci://ghcr.io/tym83/charts/kaas" --version "$version" >/dev/null 2>&1; then
+            echo "kaas $version is already published"; exit 0
+          fi
+          helm package charts/kaas -d dist
+          helm push "dist/kaas-${version}.tgz" oci://ghcr.io/tym83/charts
