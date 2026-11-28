@@ -9,6 +9,7 @@ resources:
   - deployment.yaml
   - service.yaml
   - ingress.yaml
+  - llm-guard.yaml
 configMapGenerator:
   - name: kaas-persona
     files:

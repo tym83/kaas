@@ -1,0 +1,138 @@
+# Llama Guard 3 1B on llama.cpp (CPU): the safety classifier the chat server
+# asks before and after the main model. The weights are pinned to one file at
+# one commit and verified by sha256 before the server starts.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: models-guard
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local
+  resources:
+    requests:
+      storage: 4Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-guard
+  labels:
+    app: llm-guard
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: llm-guard
+  template:
+    metadata:
+      labels:
+        app: llm-guard
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: fetch
+          image: curlimages/curl:8.11.1
+          env:
+            - name: MODEL_URL
+              value: https://huggingface.co/QuantFactory/Llama-Guard-3-1B-GGUF/resolve/7e32a26b3d189c7dd17a733704f78910ab1709de/Llama-Guard-3-1B.Q8_0.gguf
+            - name: MODEL_SHA256
+              value: 2df9246929782b6a2b6944c27d1180bb6f563db44bdfa1efd69f80f1e6997ce1
+            - name: MODEL_FILE
+              value: /models/Llama-Guard-3-1B.Q8_0.gguf
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              if [ -f "$MODEL_FILE" ] && echo "$MODEL_SHA256  $MODEL_FILE" | sha256sum -c -s; then
+                echo "model present"; exit 0
+              fi
+              curl -fsSL --retry 5 -o "$MODEL_FILE.part" "$MODEL_URL"
+              echo "$MODEL_SHA256  $MODEL_FILE.part" | sha256sum -c
+              mv "$MODEL_FILE.part" "$MODEL_FILE"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      containers:
+        - name: llama
+          image: ghcr.io/ggml-org/llama.cpp:server
+          args:
+            - -m
+            - /models/Llama-Guard-3-1B.Q8_0.gguf
+            - -c
+            - "8192"
+            - -np
+            - "2"
+            - --threads
+            - "4"
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8080"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 60
+          resources:
+            requests:
+              cpu: 400m
+              memory: 128Mi
+            limits:
+              cpu: "4"
+              memory: 4Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: models-guard
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-guard
+  labels:
+    app: llm-guard
+spec:
+  selector:
+    app: llm-guard
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
