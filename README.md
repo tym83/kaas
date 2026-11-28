@@ -91,7 +91,8 @@ It never posts outside the site: no Slack, Telegram or GitHub writes.
   rejected for emoji, markdown tables or structure in log lines, Cyrillic in
   English fields, Latin-only Russian fields, length bounds, claims of being
   Andrei, mentions of customers, prices and `BANNED_TERMS` (comma-separated,
-  supplied by the operator). Two retries, then the action is skipped and
+  supplied by the operator), plus the chat's deterministic output filter
+  (`internal/guard`: impersonation, profanity, contacts). Two retries, then the action is skipped and
   logged. Blog sources come only from the topic list; links the model writes
   are removed.
 - **Model etiquette.** One request at a time, and none while llama.cpp
