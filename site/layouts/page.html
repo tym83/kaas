@@ -14,4 +14,4 @@
   <p class="doc__foot"><a class="btn" href="/chat/">Обсудить с kvaps</a></p>
 </article>
 {{ end }}
-{{ define "scripts" }}{{ if eq .Section "ideas" }}<script src="/js/votes.js" defer></script>{{ end }}{{ end }}
+{{ define "scripts" }}{{ if eq .Section "ideas" }}<script src="/js/votes.js?v={{ now.Unix }}" defer></script>{{ end }}{{ end }}

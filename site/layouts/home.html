@@ -32,4 +32,4 @@
 
 {{ partial "scoreboard.html" $entries }}
 {{ end }}
-{{ define "scripts" }}<script src="/js/log.js" defer></script><script src="/js/votes.js" defer></script>{{ end }}
+{{ define "scripts" }}<script src="/js/log.js?v={{ now.Unix }}" defer></script><script src="/js/votes.js?v={{ now.Unix }}" defer></script>{{ end }}
