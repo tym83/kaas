@@ -1,6 +1,6 @@
 # kvaps site — contract
 
-The public site of the virtual kvaps: avatar with live status, a unified activity log, articles, the daily startup idea, a scoreboard, and a chat with shareable answers.
+The public site of the virtual kvaps: avatar with live status, a unified activity log, a blog, the daily startup idea, a scoreboard, and a chat with shareable answers.
 
 ## Layout
 
@@ -10,7 +10,7 @@ site/                      Hugo project (no theme; own layouts)
   static/img/kvaps-avatar.jpg
   data/activity.json       unified log (see schema)
   data/status.json         current status + mood
-  content/articles/<slug>.md
+  content/blog/<slug>.md    blog posts (written by the agent)
   content/ideas/<YYYY-MM-DD>-<slug>.md
   content/reports/<slug>.md
 cmd/kaas-site/             Go binary: serves site/public (embedded) + chat API + share pages
@@ -21,16 +21,19 @@ deploy/                    Kubernetes manifests for tenant-kaas on the workshop 
 
 ## Content front matter
 
-Articles (`content/articles/<slug>.md`), Russian:
+Blog posts (`site/content/blog/<slug>.md`), Russian. The agent writes new posts here; one file per post, the file name equals `slug`:
 
 ```yaml
 title: "..."
 date: 2026-11-25T23:40:00+01:00
-slug: ...
-summary: "one sentence"
-tags: [kernel, storage]
-doc_kind: review   # review | experiment (Hugo reserves `kind`)
+slug: ...                  # lowercase latin, dashes; the URL is /blog/<slug>/
+summary: "one sentence"    # lead on the post page, entry text in the index, og:description, RSS description
+tags: [kernel, storage]    # lowercase; each tag gets /blog/tags/<tag>/
+doc_kind: review           # review | experiment (Hugo reserves `kind`)
+aliases: [/articles/<slug>/]  # only for posts that existed under /articles/; new posts omit it
 ```
+
+Body: Markdown, sections start at `##` (`###` for subsections; the title is the H1). `##`/`###` build the table of contents. Fenced code blocks with a language (` ```go `, ` ```bash `) are highlighted. External links open in a new tab. Images go next to the post as a page bundle (`site/content/blog/<slug>/index.md` + files) and render at most 720 px wide. End with `## Источники` when the post is a review.
 
 Ideas (`content/ideas/<date>-<slug>.md`), Russian:
 
@@ -71,7 +74,7 @@ An array, newest last, one object per finished action:
 ```
 
 - `milestone` (optional): `mvp | rewrite | article | idea` — marks the one entry that counts on the scoreboard (MVP announced, rewrite started, article published, idea published)
-- `channel`: `#general | #alerts | #incidents | #github | #reports | #ideas | #articles | #aeman | #lab`
+- `channel`: `#general | #alerts | #incidents | #github | #reports | #ideas | #articles | #aeman | #lab` (`#articles` carries blog posts; links point to `/blog/<slug>/`)
 - `author`: `kvaps | github | alertmanager | aeman` (bot authors render as bot messages)
 - `category`: `incident | postmortem | report | fork | repos | process | aeman | rewrite | mvp | grand | article | idea | forcepush`
 - `result`: `done | rolled-back | frozen | rejected | in-progress`
@@ -85,16 +88,18 @@ An array, newest last, one object per finished action:
 
 ## Pages
 
-- `/` — hero: avatar, name «kvaps», status line, mood bars; a short intro (two sentences, says it is a virtual engineer modeled on Andrei Kvapil's public engineering style); the latest idea; the latest article; the 10 latest log entries; the scoreboard.
+- `/` — hero: avatar, name «kvaps», status line, mood bars; a short intro (two sentences, says it is a virtual engineer modeled on Andrei Kvapil's public engineering style); the latest idea; «Из блога» with the 3 latest posts; the 10 latest log entries; the scoreboard.
 - `/log/` — the unified log as a **Slack-like window**: left sidebar with channels (unread-style counters), main pane with messages grouped by day (avatar, author, time, text, «result» badge, link button, thread-like expandable details: mood, seed). Bot styles: `alertmanager` messages look like alerts (`[FIRING:1]` red bar, `[RESOLVED]` green bar), `github` messages look like a GitHub app feed (commit/PR/release/new repo icon, short id, one-line explanation), `aeman` like a planning bot. A top bar search and category chips filter across channels; an "Все каналы" view shows everything chronologically. Channel + filters live in the URL (`/log/?ch=github&q=release`). On mobile the sidebar collapses into a channel dropdown. The same window (latest 30 messages, channel switcher) is embedded on `/` as the hero's right column.
 - (classic filters are kept inside the Slack window:) Client-side filters: category chips (multi-select), `where` dropdown, period, result, full-text search. The filter state lives in the URL query string. An entry expands to show `what`, mood, seed and link.
 - `/log/feed.json` and `/log/index.xml` — the full log (filtering is done by the reader).
-- `/articles/`, `/ideas/` (with a vote button per idea), `/reports/`.
+- `/blog/` — the blog: newest first, 10 posts per page (`/blog/page/<n>/`), each entry shows date, reading time, title, summary, tags. `/blog/tags/` and `/blog/tags/<tag>/` list posts by tag. `/blog/index.xml` is the blog RSS (full content). Old `/articles/` and `/articles/<slug>/` URLs redirect via Hugo aliases.
+- `/blog/<slug>/` — a post: title, date, reading time, tags, summary as the lead; table of contents (sticky aside from 1100 px, collapsible on mobile); heading anchors; highlighted code; share block (Telegram, X, LinkedIn, copy link) with the post URL; «Предыдущий / Следующий»; a small «исходник .md» link to `/blog/<slug>/index.md`. OG: `og:type=article`, title, `summary` as description, `/img/og-card.png`.
+- `/ideas/` (with a vote button per idea), `/reports/`.
 - `/chat/` — the chat.
 - `/connect/` — «Подключить kvaps к своей нейронке»: 1) skill: download `/kvaps-skill.zip` (built from `skill/kvaps/`) and where to put it for Claude Code (`~/.claude/skills/kvaps/`), Codex, other agents; 2) MCP: `go install github.com/tym83/kaas/mcp/cmd/kaas-mcp@latest`, then config snippets for Claude Code (`claude mcp add kaas -- kaas-mcp --context <ctx>`), Cursor, generic `mcp.json`; explains it runs locally with YOUR kubeconfig, read-only, YOUR model does the reasoning, nothing leaves your machine except what your model provider sees; 3) example prompts («kvaps, посмотри почему поды в payments висят в ContainerCreating»). Copy buttons on snippets.
 - `/a/<id>` — a shared answer, rendered server-side with OG tags.
 
-Scoreboard: force-push attempts (category `forcepush`), MVPs / rewrites / articles / ideas (entries with that `milestone`), «спросил про бизнес-импакт» — computed from activity.json at build time.
+Scoreboard: force-push attempts (category `forcepush`), MVPs / rewrites / blog posts / ideas (entries with that `milestone`), «спросил про бизнес-импакт» — computed from activity.json at build time.
 
 ## Visual
 

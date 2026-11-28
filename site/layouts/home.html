@@ -22,8 +22,11 @@
   {{- with (where site.RegularPages "Section" "ideas").ByDate.Reverse | first 1 }}
   <div><h2>Идея дня</h2>{{ range . }}{{ partial "card.html" . }}{{ end }}</div>
   {{- end }}
-  {{- with (where site.RegularPages "Section" "articles").ByDate.Reverse | first 1 }}
-  <div><h2>Последняя статья</h2>{{ range . }}{{ partial "card.html" . }}{{ end }}</div>
+  {{- with (where site.RegularPages "Section" "blog").ByDate.Reverse | first 3 }}
+  <div class="latest__blog"><h2>Из блога</h2>
+    <div class="posts posts--compact">{{ range . }}{{ partial "post-entry.html" (dict "page" . "h" 3) }}{{ end }}</div>
+    <p class="small"><a href="/blog/">Все посты →</a></p>
+  </div>
   {{- end }}
 </section>
 

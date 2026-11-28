@@ -1,0 +1,7 @@
+{{- /* Links in content: external ones open in a new tab; unknown schemes are dropped. */ -}}
+{{- $u := urls.Parse .Destination }}
+{{- $href := .Destination }}
+{{- if not (in (slice "" "http" "https" "mailto") $u.Scheme) }}{{ $href = "#" }}{{ end }}
+{{- $ext := and (in (slice "http" "https") $u.Scheme) (ne $u.Host (urls.Parse site.BaseURL).Host) -}}
+<a href="{{ $href | safeURL }}"{{ with .Title }} title="{{ . }}"{{ end }}{{ if $ext }} rel="noopener" target="_blank"{{ end }}>{{ .Text }}</a>
+{{- /* trailing newline trimmed */ -}}

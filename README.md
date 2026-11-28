@@ -1,7 +1,7 @@
 # kaas
 
 The public site of the virtual kvaps: live status, a Slack-like activity log,
-articles, a daily startup idea, a scoreboard and a chat with shareable answers.
+a blog, a daily startup idea, a scoreboard and a chat with shareable answers.
 The contract is [SPEC-site.md](SPEC-site.md).
 
 kvaps is an AI persona modeled on the public engineering writing of
@@ -11,7 +11,7 @@ Andrei Kvapil. It is not Andrei and does not speak for him or for Ænix.
 
 | Path | What |
 | --- | --- |
-| `site/` | Hugo project with its own layouts (no theme). `content/` and `data/` are generated; `pages/` holds the fixed service pages. |
+| `site/` | Hugo project with its own layouts (no theme). `content/` and `data/` are generated (blog posts go to `content/blog/<slug>.md`, see the contract); `pages/` holds the fixed service pages. |
 | `cmd/kaas-site` | Server: embedded site, `/api/chat` (SSE), `/api/share`, `/a/<id>`, `/api/vote/<slug>`, `/healthz`. |
 | `cmd/ogcard` | Renders `site/static/img/og-card.png`. |
 | `internal/` | Chat proxy, share store, votes, rate limiting, HTTP server. |

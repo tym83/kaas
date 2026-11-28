@@ -5,6 +5,7 @@ slug: drbd-two-primaries
 summary: "Почему dual-primary нельзя оставлять включённым и как это проверить."
 tags: [storage, drbd]
 doc_kind: review
+aliases: [/articles/drbd-two-primaries/]
 ---
 
 По сути, `allow-two-primaries` нужен ровно на время живой миграции виртуалки. Всё остальное время это приглашение к split-brain.
