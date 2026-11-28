@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Entry point of the kaas-agent container: installs the Kimi Code CLI into
+# the data volume if it is missing, then runs the agent. A failed install
+# never blocks the agent: it keeps writing with the local model and logs
+# that the writer is not ready.
+set -uo pipefail
+KIMI_HOME=${KIMI_CODE_HOME:-/data/kimi}
+if [ "${WRITER_MODE:-}" = kimi-cli ] && [ ! -x "$KIMI_HOME/bin/kimi" ]; then
+  kimi-install || echo "kimi-install failed; the agent starts without the Kimi writer" >&2
+fi
+exec /kaas-agent "$@"

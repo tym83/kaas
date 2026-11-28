@@ -82,6 +82,12 @@ type GHState struct {
 	PausedUntil time.Time `json:"paused_until,omitzero"`
 	// Recent keeps the last week of events for reports and chatter.
 	Recent []GHEvent `json:"recent,omitempty"`
+
+	// Org mode (GITHUB_ORG): the org's public repos, refreshed hourly,
+	// and the newest org event already handled.
+	OrgRepos   []string  `json:"org_repos,omitempty"`
+	OrgReposAt time.Time `json:"org_repos_at,omitzero"`
+	OrgEventID int64     `json:"org_event_id,omitempty"`
 }
 
 func (s *GHState) init() {
@@ -230,6 +236,20 @@ func isBot(login, typ string) bool {
 // older than now-lookback are only remembered. Bot activity (dependabot) is
 // ignored. Events come back oldest first.
 func (g *GitHub) Poll(ctx context.Context, st *GHState, repo string, now time.Time, lookback time.Duration) ([]GHEvent, error) {
+	return g.pollRepo(ctx, st, repo, now, lookback, wantAll)
+}
+
+// wants selects which lists pollRepo requests.
+type wants uint8
+
+const (
+	wantCommits wants = 1 << iota
+	wantPulls
+	wantReleases
+	wantAll = wantCommits | wantPulls | wantReleases
+)
+
+func (g *GitHub) pollRepo(ctx context.Context, st *GHState, repo string, now time.Time, lookback time.Duration, want wants) ([]GHEvent, error) {
 	st.init()
 	if now.Before(st.PausedUntil) {
 		return nil, ErrRateLimited
@@ -255,8 +275,14 @@ func (g *GitHub) Poll(ctx context.Context, st *GHState, repo string, now time.Ti
 		return events, err
 	}
 
-	var commits []ghCommit
-	nm, err := g.get(ctx, st, "/repos/"+repo+"/commits?per_page=30", true, &commits)
+	var (
+		commits []ghCommit
+		nm      = true
+		err     error
+	)
+	if want&wantCommits != 0 {
+		nm, err = g.get(ctx, st, "/repos/"+repo+"/commits?per_page=30", true, &commits)
+	}
 	if err != nil {
 		return finish(err)
 	}
@@ -292,7 +318,10 @@ func (g *GitHub) Poll(ctx context.Context, st *GHState, repo string, now time.Ti
 	}
 
 	var pulls []ghPull
-	nm, err = g.get(ctx, st, "/repos/"+repo+"/pulls?state=all&sort=updated&direction=desc&per_page=30", true, &pulls)
+	nm = true
+	if want&wantPulls != 0 {
+		nm, err = g.get(ctx, st, "/repos/"+repo+"/pulls?state=all&sort=updated&direction=desc&per_page=30", true, &pulls)
+	}
 	if err != nil {
 		return finish(err)
 	}
@@ -317,7 +346,10 @@ func (g *GitHub) Poll(ctx context.Context, st *GHState, repo string, now time.Ti
 	}
 
 	var releases []ghRelease
-	nm, err = g.get(ctx, st, "/repos/"+repo+"/releases?per_page=10", true, &releases)
+	nm = true
+	if want&wantReleases != 0 {
+		nm, err = g.get(ctx, st, "/repos/"+repo+"/releases?per_page=10", true, &releases)
+	}
 	if err != nil {
 		return finish(err)
 	}

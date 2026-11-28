@@ -74,12 +74,23 @@ func (a *Agent) genPair(ctx context.Context, r *rand.Rand, what, prompt string, 
 	return "", "", fmt.Errorf("%s: %w", what, last)
 }
 
-// writer returns the model for long texts.
-func (a *Agent) writer() *LLM {
-	if a.cfg.Writer != nil {
-		return a.cfg.Writer
+// writerReady is nil for a writer that can run now (or no writer at all),
+// ErrWriterNotReady or ErrQuota otherwise.
+func (a *Agent) writerReady() error {
+	if r, ok := a.cfg.Writer.(readier); ok {
+		return r.Ready()
 	}
-	return a.cfg.LLM
+	return nil
+}
+
+// writer returns the model for long texts: the writer, or the local model
+// while the writer is not ready (an exhausted quota is passed through, so
+// the routine is skipped instead).
+func (a *Agent) writer() Completer {
+	if a.cfg.Writer == nil || errors.Is(a.writerReady(), ErrWriterNotReady) {
+		return a.cfg.LLM
+	}
+	return a.cfg.Writer
 }
 
 // genDoc asks for a longer text and validates it with check, retrying on

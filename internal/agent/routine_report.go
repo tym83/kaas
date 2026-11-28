@@ -31,8 +31,11 @@ func (a *Agent) collectFacts(since time.Time) reportFacts {
 		byRepo[e.Repo] = append(byRepo[e.Repo], e)
 	}
 	b.WriteString("Fork activity on GitHub:\n")
-	for _, repo := range a.cfg.Repos {
+	for _, repo := range a.repos() {
 		evs := byRepo[repo]
+		if len(evs) == 0 && a.cfg.Org != "" && !isFork(repo) {
+			continue // quiet rewrite projects stay out of the report
+		}
 		var commits, prs, rels []string
 		for _, e := range evs {
 			switch e.Kind {

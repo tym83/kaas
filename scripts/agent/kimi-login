@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Logs the Kimi Code CLI in to the owner's account (device-code flow: open
+# the printed URL in a browser and confirm the code). The login is stored
+# in $KIMI_CODE_HOME on the data volume and survives restarts.
+#   kubectl -n tenant-kaas exec -it deploy/kaas-site -c kaas-agent -- kimi-login
+set -euo pipefail
+KIMI_HOME=${KIMI_CODE_HOME:-/data/kimi}
+[ -x "$KIMI_HOME/bin/kimi" ] || kimi-install
+mkdir -p "$KIMI_HOME/home"
+exec env -i HOME="$KIMI_HOME/home" USER=nonroot LANG=C.UTF-8 TERM="${TERM:-xterm}" TZ=UTC \
+  PATH="$KIMI_HOME/bin:/usr/local/bin:/usr/bin:/bin" KIMI_CODE_HOME="$KIMI_HOME" \
+  "$KIMI_HOME/bin/kimi" login "$@"

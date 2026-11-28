@@ -89,9 +89,10 @@ spec:
         # The virtual kvaps: writes log entries, ideas, reports and posts
         # into /data/overlay; the site container picks them up.
         - name: kaas-agent
-          image: ghcr.io/tym83/kaas-site:latest
+          # Debian-based: the Kimi Code CLI (installed at start into
+          # /data/kimi/bin) needs glibc, curl and tar.
+          image: ghcr.io/tym83/kaas-agent:latest
           imagePullPolicy: Always
-          command: ["/kaas-agent"]
           env:
             - name: LLM_BASE_URL
               value: http://llm-gptoss.tenant-kaas.svc:8080
@@ -99,32 +100,33 @@ spec:
               value: gpt-oss-20b
             - name: TZ
               value: Europe/Prague
-            - name: GITHUB_REPOS
-              value: tym83/cozystack-drift,tym83/aeman-drift
+            # Every public repository of the org: *-drift forks and rewrite
+            # projects (one conditional /orgs/kvaps-lab/events request per poll).
+            - name: GITHUB_ORG
+              value: kvaps-lab
             - name: DATA_DIR
               value: /data
             - name: SITE_SRC
               value: /srv/site
-            # Review posts stay off until a stronger model is available.
             - name: AGENT_BLOG
               value: "on"
-            - name: WRITER_BASE_URL
-              value: https://api.kimi.com/coding/v1
-            - name: WRITER_MODEL
-              value: kimi-for-coding
-            - name: WRITER_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: kvaps-kimi
-                  key: api-key
-                  optional: true
+            # Long texts go to the Kimi Code CLI logged in to the owner's
+            # account (once: kubectl exec -it deploy/kaas-site -c kaas-agent
+            # -- kimi-login). Until then ideas and reports use the local
+            # model and the blog waits.
+            - name: WRITER_MODE
+              value: kimi-cli
+            - name: KIMI_CODE_HOME
+              value: /data/kimi
+            - name: KIMI_TIMEOUT
+              value: 10m
           resources:
             requests:
-              cpu: 50m
-              memory: 64Mi
+              cpu: 100m
+              memory: 128Mi
             limits:
-              cpu: 500m
-              memory: 256Mi
+              cpu: "1"
+              memory: 1Gi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -133,10 +135,15 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: agent-tmp
+              mountPath: /tmp
       volumes:
         - name: tmp
           emptyDir:
             sizeLimit: 256Mi
+        - name: agent-tmp
+          emptyDir:
+            sizeLimit: 512Mi
         - name: persona
           configMap:
             name: kaas-persona

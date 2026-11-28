@@ -220,7 +220,7 @@ func TestGitHubOnlyDriftCommits(t *testing.T) {
 	srv := httptest.NewServer(f)
 	defer srv.Close()
 
-	evs, err := (&GitHub{BaseURL: srv.URL, Identity: DriftIdentity}).Poll(context.Background(), &GHState{}, "tym83/cozystack-drift", now, 3*time.Hour)
+	evs, err := (&GitHub{BaseURL: srv.URL, Identity: DriftIdentity}).Poll(context.Background(), &GHState{}, "kvaps-lab/cozystack-drift", now, 3*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func TestGitHubOnlyDriftCommits(t *testing.T) {
 	f.mu.Lock()
 	f.commits += " " // new ETag
 	f.mu.Unlock()
-	evs, err = (&GitHub{BaseURL: srv.URL}).Poll(context.Background(), &GHState{}, "tym83/cozystack-drift", now, 3*time.Hour)
+	evs, err = (&GitHub{BaseURL: srv.URL}).Poll(context.Background(), &GHState{}, "kvaps-lab/cozystack-drift", now, 3*time.Hour)
 	if err != nil || len(evs) != 0 {
 		t.Fatalf("no identity: events = %+v, %v", evs, err)
 	}

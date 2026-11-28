@@ -42,3 +42,39 @@ jobs:
           docker run --rm -e SITE_SRC=/srv/site -e SITE_OVERLAY=/tmp/none -e SITE_BUILD_DIR=/tmp/site \
             ghcr.io/tym83/kaas-site:sha-${{ steps.sha.outputs.short }} build
           docker run --rm --entrypoint /kaas-agent ghcr.io/tym83/kaas-site:sha-${{ steps.sha.outputs.short }} -h 2>&1 | grep -q -- -once
+
+  kaas-agent:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Short SHA
+        id: sha
+        run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: agent
+          push: ${{ github.event_name == 'push' }}
+          load: ${{ github.event_name == 'pull_request' }}
+          tags: |
+            ghcr.io/tym83/kaas-agent:sha-${{ steps.sha.outputs.short }}
+            ghcr.io/tym83/kaas-agent:latest
+          cache-from: |
+            type=gha
+            type=gha,scope=kaas-agent
+          cache-to: type=gha,mode=max,scope=kaas-agent
+      - name: Smoke test the agent image
+        if: github.event_name == 'pull_request'
+        run: |
+          img=ghcr.io/tym83/kaas-agent:sha-${{ steps.sha.outputs.short }}
+          docker run --rm --entrypoint /kaas-agent "$img" -h 2>&1 | grep -q -- -once
+          docker run --rm --entrypoint bash "$img" -c 'id -u | grep -qx 65532 && type curl tar kimi-login kimi-install'
+          # The CLI installs as the non-root user into a writable home.
+          docker run --rm -e KIMI_CODE_HOME=/tmp/kimi --entrypoint kimi-install "$img"

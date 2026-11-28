@@ -166,7 +166,7 @@ func (a *Agent) doAeman(ctx context.Context) error {
 	if a.st.BizAsked > 0 {
 		facts = append(facts, fmt.Sprintf("%d of your business impact questions got no answer", a.st.BizAsked))
 	}
-	for _, repo := range a.cfg.Repos {
+	for _, repo := range a.repos() {
 		if n := a.st.GitHub.OpenPRs[repo]; n > 0 {
 			facts = append(facts, fmt.Sprintf("%d open pull requests in %s", n, repo))
 		}
@@ -184,7 +184,7 @@ You got lost in priorities. Write the reason in one short clause (at most 18 wor
 		return err
 	}
 	e := a.newEntry(seed, time.Time{})
-	e.Channel, e.Author, e.Category, e.Where = "#aeman", "kvaps", "aeman", "tym83/aeman-drift"
+	e.Channel, e.Author, e.Category, e.Where = "#aeman", "kvaps", "aeman", a.aemanRepo()
 	e.What = "Запутался в приоритетах: " + lowerFirst(sentence(ru)) + " Пойду доработаю aeman."
 	e.WhatEN = "Got lost in priorities: " + lowerFirst(sentence(en)) + " Going to improve aeman."
 	e.Result = "in-progress"
@@ -211,4 +211,14 @@ func lowerFirst(s string) string {
 		r[0] = []rune(strings.ToLower(string(r[0])))[0]
 	}
 	return string(r)
+}
+
+// aemanRepo is the watched aeman fork (kvaps-lab/aeman-drift by default).
+func (a *Agent) aemanRepo() string {
+	for _, r := range a.repos() {
+		if strings.Contains(r, "aeman") {
+			return r
+		}
+	}
+	return "kvaps-lab/aeman-drift"
 }

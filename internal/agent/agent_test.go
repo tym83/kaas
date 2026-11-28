@@ -102,7 +102,7 @@ func newTestAgent(t *testing.T, llmURL, ghURL string, now time.Time) (*Agent, st
 		Overlay:   filepath.Join(dir, "overlay"),
 		StatePath: filepath.Join(dir, "state.json"),
 		SiteSrc:   filepath.Join(dir, "site"),
-		Repos:     []string{"tym83/cozystack-drift"},
+		Repos:     []string{"kvaps-lab/cozystack-drift"},
 		LLM:       &LLM{BaseURL: llmURL + "/v1", Sleep: func(context.Context, time.Duration) error { return nil }},
 		GitHub:    &GitHub{BaseURL: ghURL, Identity: DriftIdentity},
 		Loc:       loc,
