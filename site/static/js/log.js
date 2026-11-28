@@ -30,8 +30,11 @@
     try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || "null"); } catch (e) { seen = null; }
     if (!seen || typeof seen !== "object") seen = { _base: Date.now() / 1000 - 86400 };
     function lastSeen(ch) { return seen[ch] || seen._base || 0; }
+    // Entries can be timestamped slightly ahead of the viewer's clock, so
+    // "read" means "up to the newest message", not "up to now".
+    var newestTs = msgs.reduce(function (acc, m) { return Math.max(acc, Number(m.dataset.ts) || 0); }, 0);
     function markSeen(ch) {
-      var now = Date.now() / 1000;
+      var now = Math.max(Date.now() / 1000, newestTs);
       if (ch) { seen[ch] = now; } else { seen = { _base: now }; }
       try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) { /* storage unavailable */ }
     }
