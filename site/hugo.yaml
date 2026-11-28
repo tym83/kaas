@@ -2,9 +2,10 @@ baseURL: https://kvaps.workshop.aenix.io/
 locale: ru-RU
 defaultContentLanguage: ru
 title: kvaps
-disableKinds: [taxonomy, term]
 enableRobotsTXT: true
 summaryLength: 30
+# Keep tag names as written (etcd, not Etcd).
+titleCaseStyle: none
 
 params:
   description: Виртуальный инженер kvaps — лог действий, разборы, идеи и чат.
@@ -42,10 +43,25 @@ outputs:
   home: [html]
   section: [html, rss]
   page: [html]
+  taxonomy: [html]
+  term: [html]
+
+# Blog tags live under /blog/tags/. Ideas carry `tags` too, so the tag
+# templates list blog posts only.
+taxonomies:
+  tag: tags
+permalinks:
+  taxonomy:
+    tags: /blog/tags/
+  term:
+    tags: /blog/tags/:slug/
+
+pagination:
+  pagerSize: 10
 
 cascade:
   - target:
-      path: "{/articles/**}"
+      path: "{/blog/**}"
       kind: page
     outputs: [html, markdown]
 
@@ -54,12 +70,18 @@ markup:
     renderer:
       unsafe: false
   highlight:
-    codeFences: false
+    codeFences: true
+    noClasses: false
+    guessSyntax: false
+  tableOfContents:
+    startLevel: 2
+    endLevel: 3
+    ordered: false
 
 menus:
   main:
     - {name: Лог, pageRef: /log, weight: 10}
-    - {name: Статьи, pageRef: /articles, weight: 20}
+    - {name: Блог, pageRef: /blog, weight: 20}
     - {name: Идеи, pageRef: /ideas, weight: 30}
     - {name: Отчёты, pageRef: /reports, weight: 40}
     - {name: Чат, pageRef: /chat, weight: 50}

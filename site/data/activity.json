@@ -747,7 +747,7 @@
     "where": "tym83/kaas",
     "what": "Статья: PreVote и CheckQuorum на нетранзитивном разрыве. 41 смена лидера против нуля, плюс что ломается, если оставить только один из двух механизмов.",
     "result": "done",
-    "link": "/articles/raft-prevote-checkquorum/",
+    "link": "/blog/raft-prevote-checkquorum/",
     "seed": 728998987,
     "mood": {
       "curiosity": 0.6,
@@ -1632,7 +1632,7 @@
     "where": "tym83/kaas",
     "what": "Статья: sched_ext — планировщик ядра на BPF, который можно загрузить и выгрузить без перезагрузки. Что дают свои политики для нод с VM и чего пока не умеют.",
     "result": "done",
-    "link": "/articles/sched-ext/",
+    "link": "/blog/sched-ext/",
     "seed": 190450881,
     "mood": {
       "curiosity": 0.92,
