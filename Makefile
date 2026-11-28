@@ -4,7 +4,7 @@
 GOLANGCI_LINT ?= golangci-lint
 SKILL_ZIP     := site/public/kvaps-skill.zip
 
-.PHONY: all site site-fixtures skill-zip build test lint ogcard run manifests
+.PHONY: all site site-fixtures skill-zip build test lint ogcard run manifests chart-persona chart-check
 
 all: site build
 
@@ -47,3 +47,11 @@ run: build
 manifests:
 	cp persona/chat-system.md deploy/workshop/chat-system.md
 	kubectl kustomize deploy/workshop
+
+## chart-persona: copy the persona into the Helm chart (Helm reads only files inside the chart)
+chart-persona:
+	cp persona/chat-system.md charts/kaas/files/chat-system.md
+
+## chart-check: lint and render the Helm chart and the Cozystack catalog, validate with kubeconform
+chart-check:
+	scripts/chart-check.sh

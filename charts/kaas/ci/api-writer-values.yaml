@@ -1,0 +1,14 @@
+# Writer over an OpenAI-compatible API with the key in an existing Secret.
+chat:
+  baseUrl: http://llm-gptoss.models.svc:8080
+writer:
+  mode: api
+  api:
+    baseUrl: https://api.kimi.com/coding/v1
+    existingSecret: kaas-writer
+persistence:
+  existingClaim: kaas-data
+persona:
+  existingConfigMap: my-persona
+agent:
+  blog: true
