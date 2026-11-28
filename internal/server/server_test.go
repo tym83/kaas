@@ -27,6 +27,7 @@ func testSite() fstest.MapFS {
 	return fstest.MapFS{
 		"index.html":                      {Data: []byte("<h1>kvaps</h1>")},
 		"404.html":                        {Data: []byte("<h1>404 custom</h1>")},
+		"en/404.html":                     {Data: []byte("<h1>404 english</h1>")},
 		"log/index.html":                  {Data: []byte("log")},
 		"ideas/drbd-autopilot/index.html": {Data: []byte("idea")},
 		"img/og-card.png":                 {Data: []byte("png")},
@@ -510,6 +511,7 @@ func TestStaticAnd404(t *testing.T) {
 	check("/log/", 200, "log")
 	check("/log", 200, "log") // redirected to /log/
 	check("/nope/", 404, "404 custom")
+	check("/en/nope/", 404, "404 english")
 	check("/img/", 404, "404 custom") // no directory listings
 	check("/healthz", 200, "ok")
 }

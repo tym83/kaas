@@ -246,8 +246,15 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 	http.FileServerFS(s.cfg.Site).ServeHTTP(w, r)
 }
 
-func (s *Server) notFound(w http.ResponseWriter, _ *http.Request) {
-	page, err := fs.ReadFile(s.cfg.Site, "404.html")
+func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
+	name := "404.html"
+	if r.URL.Path == "/en" || strings.HasPrefix(r.URL.Path, "/en/") {
+		name = "en/404.html"
+	}
+	page, err := fs.ReadFile(s.cfg.Site, name)
+	if err != nil {
+		page, err = fs.ReadFile(s.cfg.Site, "404.html")
+	}
 	if err != nil {
 		http.Error(w, "404: не найдено", http.StatusNotFound)
 		return
