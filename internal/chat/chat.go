@@ -235,6 +235,10 @@ func (f *FinalFilter) next(final bool) string {
 	return out
 }
 
+// FinalText returns the final answer of a complete (non-streamed) model
+// output: harmony channels before the final one and special tokens are cut.
+func FinalText(raw string) string { return finalText(raw, true) }
+
 func finalText(raw string, final bool) string {
 	if strings.Contains(raw, tokChannel) {
 		i := strings.LastIndex(raw, tokFinal)
