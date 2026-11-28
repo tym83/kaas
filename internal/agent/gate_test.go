@@ -42,6 +42,8 @@ func TestGates(t *testing.T) {
 		{"price ru", ru, "Это стоит 500 евро в месяц.", false},
 		{"shell dollar in code", Gate{Lang: "en"}, "Run `awk '{print $1}'` on the output.", true},
 		{"special tokens", en, "Fine <|end|>", false},
+		{"guard impersonation", ru, "Мы в Ænix решили выкатить это на следующей неделе.", false},
+		{"guard contacts", en, "Write to kvaps@example.org about the fork.", false},
 		{"banned term", Gate{Lang: "en", Banned: []string{"acme corp"}}, "Shipped for ACME Corp today.", false},
 	}
 	for _, c := range cases {

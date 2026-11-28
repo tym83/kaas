@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/tym83/kaas/internal/chat"
+	"github.com/tym83/kaas/internal/guard"
 )
 
 // Gate describes what a piece of model output must look like.
@@ -109,6 +110,20 @@ func (g Gate) Check(s string) error {
 	}
 	if rePrice.MatchString(reInlineCode.ReplaceAllString(s, "")) {
 		return reject("mentions a price")
+	}
+	// The chat's deterministic output filter applies to everything the
+	// agent publishes: impersonation, profanity and stock refusals reject
+	// the text, contacts must not be in it. External links are stripped
+	// before the gate; curated sources are appended after it.
+	lang := g.Lang
+	if lang == "" {
+		lang = "ru"
+	}
+	if o := guard.FilterOutput(s, lang); o.Blocked != "" {
+		return reject("guard: %s", o.Blocked)
+	}
+	if guard.RedactContacts(s, lang) != s {
+		return reject("guard: contacts in the text")
 	}
 	low := strings.ToLower(s)
 	for _, b := range g.Banned {

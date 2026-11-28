@@ -50,7 +50,7 @@ func checkPost(out string, sections []string, lang string, banned []string) (sum
 	if body, err = canonHeadings(body, sections); err != nil {
 		return "", "", err
 	}
-	if strings.HasPrefix(strings.TrimSpace(body), "## ") {
+	if lang == "ru" && strings.HasPrefix(strings.TrimSpace(body), "## ") {
 		return "", "", reject("no introduction before the first section")
 	}
 	if err := (Gate{Lang: lang, MinRunes: 3000, MaxRunes: 18000, Banned: banned}).Check(body); err != nil {
@@ -88,7 +88,7 @@ func blogTranslatePrompt(summary, body string) string {
 	return fmt.Sprintf(`Translate this blog post from Russian into natural English. Keep the markdown, code blocks and ### subsections. Output in exactly this format:
 SUMMARY: <English one sentence>
 ---
-<the body in English with these ## headings in this order: Why it matters, How it works, What it means in practice, What it cannot do yet, Conclusion>
+<the body in English: first the introduction paragraphs that come before the first heading (keep them, they have no heading), then these ## headings in this order: Why it matters, How it works, What it means in practice, What it cannot do yet, Conclusion>
 
 SUMMARY: %s
 ---
