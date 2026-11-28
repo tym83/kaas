@@ -26,4 +26,4 @@
   <p class="chat__note muted small">Лимит — 20 сообщений в час с адреса. История хранится только в этой вкладке. <button type="button" class="linkish" data-reset>Начать заново</button></p>
 </section>
 {{ end }}
-{{ define "scripts" }}<script src="/js/share.js" defer></script><script src="/js/chat.js" defer></script>{{ end }}
+{{ define "scripts" }}<script src="/js/share.js?v={{ now.Unix }}" defer></script><script src="/js/chat.js?v={{ now.Unix }}" defer></script>{{ end }}

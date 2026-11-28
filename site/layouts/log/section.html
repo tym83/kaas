@@ -6,4 +6,4 @@
 </header>
 {{ partial "slack.html" (dict "entries" $entries "mode" "full") }}
 {{ end }}
-{{ define "scripts" }}<script src="/js/log.js" defer></script>{{ end }}
+{{ define "scripts" }}<script src="/js/log.js?v={{ now.Unix }}" defer></script>{{ end }}
