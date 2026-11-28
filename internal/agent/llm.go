@@ -19,8 +19,11 @@ import (
 type LLM struct {
 	BaseURL string
 	Model   string
-	HTTP    *http.Client
-	Log     *slog.Logger
+	// APIKey, when set, marks a remote OpenAI-compatible provider: requests
+	// carry a bearer token and the llama.cpp /slots courtesy wait is skipped.
+	APIKey string
+	HTTP   *http.Client
+	Log    *slog.Logger
 
 	// MaxWait bounds how long one request waits for idle slots before it
 	// gives up (default 15m). Backoff starts at 20s and doubles up to 2m.
@@ -123,8 +126,14 @@ type completionRequest struct {
 
 // Complete sends one system + user turn and returns the cleaned final text.
 func (c *LLM) Complete(ctx context.Context, system, user string, temperature float64, maxTokens int) (string, error) {
-	if err := c.waitIdle(ctx); err != nil {
-		return "", err
+	if c.APIKey == "" {
+		if err := c.waitIdle(ctx); err != nil {
+			return "", err
+		}
+	}
+	kwargs := map[string]string{"reasoning_effort": "low"}
+	if c.APIKey != "" {
+		kwargs = nil
 	}
 	body, err := json.Marshal(completionRequest{
 		Model: c.Model,
@@ -134,7 +143,7 @@ func (c *LLM) Complete(ctx context.Context, system, user string, temperature flo
 		},
 		Temperature:    temperature,
 		MaxTokens:      maxTokens,
-		TemplateKwargs: map[string]string{"reasoning_effort": "low"},
+		TemplateKwargs: kwargs,
 	})
 	if err != nil {
 		return "", err
@@ -144,6 +153,9 @@ func (c *LLM) Complete(ctx context.Context, system, user string, temperature flo
 		return "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if c.APIKey != "" {
+		req.Header.Set("Authorization", "Bearer "+c.APIKey)
+	}
 	resp, err := c.client().Do(req)
 	if err != nil {
 		return "", fmt.Errorf("llm: %w", err)

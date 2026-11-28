@@ -84,6 +84,7 @@ func main() {
 			Model:   env("LLM_MODEL", "gpt-oss-20b"),
 			Log:     log,
 		},
+		Writer: writerLLM(log),
 		GitHub: &agent.GitHub{Identity: agent.Identity{
 			Email: env("DRIFT_EMAIL", agent.DriftIdentity.Email),
 			Login: env("DRIFT_LOGIN", agent.DriftIdentity.Login),
@@ -119,4 +120,15 @@ func main() {
 	}
 	log.Info("kaas-agent started", "overlay", *overlay, "tz", loc.String())
 	_ = a.Run(ctx) // returns on SIGTERM
+}
+
+// writerLLM configures the optional remote model for long texts from
+// WRITER_BASE_URL, WRITER_MODEL and WRITER_API_KEY; nil when unset.
+func writerLLM(log *slog.Logger) *agent.LLM {
+	base, key := os.Getenv("WRITER_BASE_URL"), os.Getenv("WRITER_API_KEY")
+	if base == "" || key == "" {
+		return nil
+	}
+	log.Info("writer model configured", "base", base, "model", env("WRITER_MODEL", "kimi-for-coding"))
+	return &agent.LLM{BaseURL: base, Model: env("WRITER_MODEL", "kimi-for-coding"), APIKey: key, Log: log}
 }

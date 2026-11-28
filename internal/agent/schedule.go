@@ -17,7 +17,7 @@ const (
 	RoutineChatter   Routine = "chatter"   // #general remark
 	RoutineBizImpact Routine = "bizimpact" // «а какой у этого бизнес-импакт?» about a real commit
 	RoutineAeman     Routine = "aeman"     // «запутался в приоритетах…»
-	RoutineBlog      Routine = "blog"      // review post, about twice a week
+	RoutineBlog      Routine = "blog"      // short deep-dive post, once or twice a week
 )
 
 // routineOrder fixes iteration order so a seed reproduces the same pick.
@@ -31,7 +31,7 @@ const (
 
 // BlogGap is the minimum time between two blog posts; with the weight below
 // a post follows within a few ticks of becoming eligible, about twice a week.
-const BlogGap = 72 * time.Hour
+const BlogGap = 84 * time.Hour
 
 // Weights returns the routine distribution for a mood: base frequency ×
 // mood. High confusion lifts aeman, curiosity and zeal lift the blog.

@@ -112,7 +112,8 @@ It never posts outside the site: no Slack, Telegram or GitHub writes.
 | `SITE_SRC` | `site` | Base sources, read for idea dedup and existing pages |
 | `TZ` | `Europe/Prague` | Time zone of the anchors |
 | `BANNED_TERMS` | empty | Extra terms the gates reject |
-| `AGENT_BLOG` | `off` | `on` enables review posts |
+| `AGENT_BLOG` | `off` | `on` enables short deep-dive posts (needs a writer model) |
+| `WRITER_BASE_URL`, `WRITER_MODEL`, `WRITER_API_KEY` | unset | optional remote OpenAI-compatible model for long texts (ideas, reports, posts), e.g. Kimi Code `https://api.kimi.com/coding/v1`, `kimi-for-coding`; short log lines stay on the local model |
 | `DRIFT_EMAIL`, `DRIFT_LOGIN` | drift-evolver's identity (`tym83`) | Whose commits, PRs and releases are kvaps' work |
 
 Dry run of every routine into a temporary overlay, against a port-forwarded

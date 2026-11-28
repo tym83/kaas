@@ -23,9 +23,12 @@ type Config struct {
 	SiteSrc   string   // base site sources, read for dedup and existing pages
 	Repos     []string // watched GitHub repos, owner/name
 	LLM       *LLM
-	GitHub    *GitHub
-	Loc       *time.Location // Europe/Prague
-	Log       *slog.Logger
+	// Writer, when set, writes the long texts (ideas, reports, blog posts);
+	// short log lines stay on LLM.
+	Writer *LLM
+	GitHub *GitHub
+	Loc    *time.Location // Europe/Prague
+	Log    *slog.Logger
 	// Lookback is how far back the first poll of a repo reports items.
 	Lookback time.Duration
 	// PollEvery is the GitHub poll interval (default 10m).
@@ -222,6 +225,9 @@ func (a *Agent) blogEligible() bool {
 	if !a.cfg.Blog {
 		return false
 	}
+	if !a.cfg.Blog || a.cfg.Writer == nil {
+		return false
+	}
 	return a.st.LastBlog.IsZero() || a.now().Sub(a.st.LastBlog) >= BlogGap
 }
 
@@ -279,8 +285,8 @@ func (a *Agent) runRoutine(ctx context.Context, r Routine) error {
 	case RoutineAeman:
 		err = a.doAeman(ctx)
 	case RoutineBlog:
-		if !a.cfg.Blog {
-			err = errors.New("blog is off (AGENT_BLOG)")
+		if !a.cfg.Blog || a.cfg.Writer == nil {
+			err = errors.New("blog is off (AGENT_BLOG) or no writer model (WRITER_*)")
 			break
 		}
 		err = a.doBlog(ctx)
