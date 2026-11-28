@@ -5,12 +5,13 @@
 
   var root = document.querySelector("[data-chat]");
   if (!root) return;
+  var t = window.Kaas.t;
   var log = root.querySelector(".chat__log");
   var intro = root.querySelector(".chat__intro");
   var form = root.querySelector(".chat__form");
   var input = form.querySelector("textarea");
   var send = form.querySelector('button[type="submit"]');
-  var KEY = "kaas-chat";
+  var KEY = window.Kaas.lang === "en" ? "kaas-chat-en" : "kaas-chat";
   var history = load();
   var busy = false;
 
@@ -100,7 +101,7 @@
     var li = el("li", "turn turn--" + (role === "user" ? "user" : "kvaps"));
     var av = el("div", "turn__av");
     if (role === "user") {
-      av.textContent = "вы";
+      av.textContent = t("you_short");
     } else {
       var img = document.createElement("img");
       img.src = "/img/kvaps-avatar.jpg";
@@ -110,7 +111,7 @@
       av.appendChild(img);
     }
     var body = el("div", "turn__body");
-    body.appendChild(el("div", "turn__who", role === "user" ? "Вы" : "kvaps"));
+    body.appendChild(el("div", "turn__who", role === "user" ? t("you") : "kvaps"));
     li.appendChild(av);
     li.appendChild(body);
     log.appendChild(li);
@@ -204,23 +205,23 @@
         view.status("");
         if (!frame) frame = requestAnimationFrame(paint);
       } else if (ev === "queue") {
-        view.status(p.message || "kvaps думает над чужим вопросом, подожди");
+        view.status(p.message || t("queued"));
       } else if (ev === "error") {
         failed = true;
-        view.status(p.message || "Что-то пошло не так.", true);
+        view.status(p.message || t("error"), true);
       }
     }
 
     fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-      body: JSON.stringify({ messages: history.slice(-8) })
+      body: JSON.stringify({ messages: history.slice(-8), lang: window.Kaas.lang })
     }).then(function (r) {
       var ct = r.headers.get("Content-Type") || "";
       if (!r.ok || ct.indexOf("text/event-stream") < 0) {
         return r.json().catch(function () { return {}; }).then(function (j) {
           failed = true;
-          view.status(j.error || "Сервер ответил " + r.status + ".", true);
+          view.status(j.error || t("error_status", { status: r.status }), true);
         });
       }
       var reader = r.body.getReader();
@@ -239,14 +240,14 @@
       return pump();
     }).catch(function () {
       failed = true;
-      view.status("Соединение оборвалось. Попробуй ещё раз.", true);
+      view.status(t("error_conn"), true);
     }).then(function () {
       if (frame) cancelAnimationFrame(frame);
       if (answer) {
         history.push({ role: "assistant", content: answer });
       } else {
         history.pop(); // drop the unanswered question so it can be resent
-        if (!failed) view.status("Пустой ответ. Попробуй переформулировать.", true);
+        if (!failed) view.status(t("error_empty"), true);
       }
       save();
       view.finish(answer);

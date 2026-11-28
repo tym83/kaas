@@ -114,8 +114,8 @@
         if (active) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
       });
       var btn = side.filter(function (b) { return b.dataset.ch === state.ch; })[0];
-      title.textContent = state.ch ? "# " + state.ch : "Все каналы";
-      topic.textContent = state.ch ? (btn && btn.dataset.topic) || "" : "всё подряд, по времени";
+      title.textContent = state.ch ? "# " + state.ch : root.dataset.allTitle;
+      topic.textContent = state.ch ? (btn && btn.dataset.topic) || "" : root.dataset.allTopic;
       if (empty) empty.hidden = shown > 0 || msgs.length === 0;
       syncControls();
       writeURL();

@@ -2,6 +2,7 @@
 // created on first use via POST /api/share; shared pages pass a ready URL.
 (function () {
   "use strict";
+  var t = window.Kaas.t;
 
   var targets = [
     { id: "tg", label: "Telegram", href: function (u, q) { return "https://t.me/share/url?url=" + encodeURIComponent(u) + "&text=" + encodeURIComponent(q); } },
@@ -20,7 +21,7 @@
     el.className = "sharebar";
     var label = document.createElement("span");
     label.className = "sharebar__l";
-    label.textContent = "Поделиться:";
+    label.textContent = t("share_label");
     el.appendChild(label);
 
     targets.forEach(function (t) {
@@ -36,7 +37,7 @@
           if (win) win.location.href = href; else location.href = href;
         }, function () {
           if (win) win.close();
-          window.Kaas.flash(b, "не вышло");
+          window.Kaas.flash(b, t("failed"));
         });
       });
       el.appendChild(b);
@@ -44,16 +45,16 @@
 
     var copy = document.createElement("button");
     copy.type = "button";
-    copy.textContent = "Скопировать ссылку";
+    copy.textContent = t("copy_link");
     copy.addEventListener("click", function () {
       resolve().then(function (s) {
         return window.Kaas.copyText(s.url).then(function () {
-          window.Kaas.flash(copy, "скопировано");
+          window.Kaas.flash(copy, t("copied"));
         }, function () {
-          window.prompt("Ссылка на ответ:", s.url);
+          window.prompt(t("link_prompt"), s.url);
         });
       }, function () {
-        window.Kaas.flash(copy, "не вышло");
+        window.Kaas.flash(copy, t("failed"));
       });
     });
     el.appendChild(copy);
@@ -68,7 +69,7 @@
         pending = fetch("/api/share", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question: question, answer: answer })
+          body: JSON.stringify({ question: question, answer: answer, lang: window.Kaas.lang })
         }).then(function (r) {
           if (!r.ok) throw new Error("share failed");
           return r.json();
