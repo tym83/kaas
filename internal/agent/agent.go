@@ -34,6 +34,9 @@ type Config struct {
 	Seed int64
 	// Banned are extra terms the gates reject (operator-supplied).
 	Banned []string
+	// Blog enables review posts. Off by default: the CPU model makes
+	// factual slips in hardcore topics.
+	Blog bool
 	// Force writes pages even when the base sources already have one at
 	// the same path (dry runs into a temporary overlay).
 	Force bool
@@ -216,6 +219,9 @@ func minTime(ts ...time.Time) time.Time {
 }
 
 func (a *Agent) blogEligible() bool {
+	if !a.cfg.Blog {
+		return false
+	}
 	return a.st.LastBlog.IsZero() || a.now().Sub(a.st.LastBlog) >= BlogGap
 }
 
@@ -273,6 +279,10 @@ func (a *Agent) runRoutine(ctx context.Context, r Routine) error {
 	case RoutineAeman:
 		err = a.doAeman(ctx)
 	case RoutineBlog:
+		if !a.cfg.Blog {
+			err = errors.New("blog is off (AGENT_BLOG)")
+			break
+		}
 		err = a.doBlog(ctx)
 	}
 	if err != nil {

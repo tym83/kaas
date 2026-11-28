@@ -73,14 +73,18 @@ It never posts outside the site: no Slack, Telegram or GitHub writes.
 - **Scheduler.** Every 20–90 random minutes it picks a routine from a
   mood-weighted distribution: `#general` chatter, a business-impact question
   about a real recent commit, `#aeman` «запутался в приоритетах…» (high
-  confusion), a blog post (at most every 3 days, so about twice a week).
+  confusion), a blog post (at most every 3 days, so about twice a week; off
+  unless `AGENT_BLOG=on`, the CPU model makes factual slips in deep dives).
   Anchors with deterministic jitter, Europe/Prague: startup idea ~09:00±20m,
   daily report ~10:00±15m, weekly report Saturday ~19:00±40m.
 - **GitHub.** Every 10 minutes it polls `GITHUB_REPOS` through the public REST
   API with conditional requests (ETag), without a token. New commits (bursts
   within 30 minutes are one entry), opened and merged PRs and releases become
-  `#github` entries with a model-written one-line «why». Bot activity
-  (dependabot) is ignored. The first poll of a repo only reports the last
+  `#github` entries with a model-written one-line «why». Only drift-evolver's
+  own commits count as kvaps' work: author and committer are the drift
+  identity (`DRIFT_EMAIL`) and the message has its `Assisted-by:` trailer;
+  PRs and releases only from `DRIFT_LOGIN`. Mirrored upstream history by real
+  people and bot activity (dependabot) are never reported. The first poll of a repo only reports the last
   `-lookback` (3 h).
 - **Output.** Everything is written in Russian and English: entries with
   `what` / `what_en`, pages as `<name>.md` + `<name>.en.md` with
@@ -91,7 +95,8 @@ It never posts outside the site: no Slack, Telegram or GitHub writes.
   rejected for emoji, markdown tables or structure in log lines, Cyrillic in
   English fields, Latin-only Russian fields, length bounds, claims of being
   Andrei, mentions of customers, prices and `BANNED_TERMS` (comma-separated,
-  supplied by the operator), plus the chat's deterministic output filter
+  supplied by the operator); ideas also may not carry invented figures
+  (percentages, «в N раз», "10x"), plus the chat's deterministic output filter
   (`internal/guard`: impersonation, profanity, contacts). Two retries, then the action is skipped and
   logged. Blog sources come only from the topic list; links the model writes
   are removed.
@@ -107,6 +112,8 @@ It never posts outside the site: no Slack, Telegram or GitHub writes.
 | `SITE_SRC` | `site` | Base sources, read for idea dedup and existing pages |
 | `TZ` | `Europe/Prague` | Time zone of the anchors |
 | `BANNED_TERMS` | empty | Extra terms the gates reject |
+| `AGENT_BLOG` | `off` | `on` enables review posts |
+| `DRIFT_EMAIL`, `DRIFT_LOGIN` | drift-evolver's identity (`tym83`) | Whose commits, PRs and releases are kvaps' work |
 
 Dry run of every routine into a temporary overlay, against a port-forwarded
 model, with a fake clock so the last day of the forks has activity:

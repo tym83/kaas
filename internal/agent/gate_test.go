@@ -83,3 +83,18 @@ func TestLinksAndHeader(t *testing.T) {
 		t.Fatalf("splitHeader = %v %q %v", h, body, err)
 	}
 }
+
+func TestIdeaClaims(t *testing.T) {
+	bad := []string{"снижает падения на 30 %", "быстрее в 3 раза", "в два раза дешевле", "a 10x speedup", "five times fewer pages", "cuts cost by 40%", "трёхкратный рост? нет: 3-кратный"}
+	for _, s := range bad {
+		if !reClaim.MatchString(s) {
+			t.Errorf("claim not caught: %q", s)
+		}
+	}
+	ok := []string{"MVP за 2–4 недели", "кластер из 3 узлов", "x86 и arm64", "Kubernetes 1.33", "`awk '{print 50%}'`"}
+	for _, s := range ok {
+		if m := reClaim.FindString(reInlineCode.ReplaceAllString(s, "")); m != "" {
+			t.Errorf("false positive %q in %q", m, s)
+		}
+	}
+}

@@ -51,14 +51,14 @@ Agent entries have ids `<date>-aNNN`, carry `"generated": true` and may set `eve
 
 | Routine | When | Writes |
 | --- | --- | --- |
-| GitHub | every 10 min, conditional requests | `#github` entries (author `github`, category `fork` or `aeman`), one per commit burst, PR opened/merged, release; text `commit <sha>: <why>`, `PR #<n> влит: …`, `release <tag>: …` |
+| GitHub | every 10 min, conditional requests; only drift-evolver's own commits (drift identity as author and committer plus its `Assisted-by:` trailer), never mirrored upstream history | `#github` entries (author `github`, category `fork` or `aeman`), one per commit burst, PR opened/merged, release; text `commit <sha>: <why>`, `PR #<n> влит: …`, `release <tag>: …` |
 | Startup idea | ~09:00±20m | `content/ideas/<date>-<slug>.md` + `.en.md` with the 7 sections; `#ideas` entry, milestone `idea`. New titles are compared with every existing idea (stem Jaccard ≥ 0.45 or same slug = repeat) |
 | Daily report | ~10:00±15m | `content/reports/<date>-daily.md` + `.en.md` (`doc_kind: daily`), from the last 24 h of fork activity and own entries; `#reports` entry |
 | Weekly report | Saturday ~19:00±40m | `<date>-weekly.md` (`doc_kind: weekly`), last 7 days |
 | Chatter | weighted, every 20–90 min | `#general` remark, sometimes about a real recent drift commit |
 | Business impact | weighted | `#general` «… А какой у этого бизнес-импакт?» about a real recent commit |
 | aeman | weighted, rises with confusion | `#aeman` «Запутался в приоритетах: … Пойду доработаю aeman.» |
-| Blog | weighted, at most every 3 days | `content/blog/<slug>.md` + `.en.md`, `doc_kind: review`, topic from `internal/agent/topics/topics.json`; `## Источники` / `## Sources` list only that topic's URLs; `#articles` entry, milestone `article` |
+| Blog | off unless `AGENT_BLOG=on`; weighted, at most every 3 days | `content/blog/<slug>.md` + `.en.md`, `doc_kind: review`, topic from `internal/agent/topics/topics.json`; `## Источники` / `## Sources` list only that topic's URLs; `#articles` entry, milestone `article` |
 
 Pages the base sources already have (for example a seeded report of the same day) are not overwritten. Every generated page has `generated: true` in its front matter.
 

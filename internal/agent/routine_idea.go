@@ -38,6 +38,11 @@ var ideaAngles = []string{
 // reHype rejects the buzzword ideas a small model likes to fall back to.
 var reHype = regexp.MustCompile(`(?i)(токен|блокчейн|nft|крипт|web3|token|blockchain|crypto|метавселен|metaverse)`)
 
+// reClaim catches invented quantitative claims: percentages, «в N раз»,
+// "10x", "N times". Go's \b is ASCII-only, so Russian words anchor on spaces. Ideas have no sources, so no such figure can be backed
+// by one; money amounts are caught by the price gate.
+var reClaim = regexp.MustCompile(`(?i)(\d+([.,]\d+)?\s?(%|процент|percent)|(^|\s)в\s+\d+([.,]\d+)?\s+раз|\d+([.,]\d+)?\s?-?кратн|\b\d+([.,]\d+)?\s?[x×]\b|\b\d+([.,]\d+)?\s+times\b|\b\d+-fold\b|(^|\s)(в|на)\s+(два|три|четыре|пять|десять)\s+раз|\b(two|three|four|five|ten)\s+times\b)`)
+
 type idea struct {
 	title, slug, oneliner string
 	tags                  []string
@@ -58,6 +63,9 @@ func parseIdea(out string, sections []string, lang string, banned []string) (ide
 	}
 	if reHype.MatchString(it.title + " " + it.oneliner) {
 		return idea{}, reject("hype instead of engineering: %q", it.title)
+	}
+	if m := reClaim.FindString(reInlineCode.ReplaceAllString(it.title+"\n"+it.oneliner+"\n"+body, "")); m != "" {
+		return idea{}, reject("unsupported quantitative claim %q", m)
 	}
 	if it.body, err = canonHeadings(body, sections); err != nil {
 		return idea{}, err
@@ -107,7 +115,7 @@ TAGS: <3–5 коротких тегов латиницей через запя�
 <главные риски, один раз, без перестраховки>
 
 Идея должна быть технически грамотной и реальной для маленькой команды: простая архитектура, стандартные примитивы Kubernetes и Linux там, где они уместны, понятный первый срез. Никакого блокчейна, токенов, NFT и модных слов ради модных слов: как по мне, простые системы стабильнее.
-Правила: 500–800 слов; абзацы и списки, без таблиц и без ссылок; никаких цен и денежных сумм; заголовки разделов ровно как в шаблоне.`)
+Правила: 500–800 слов; никаких выдуманных цифр: ни процентов, ни «в N раз», ни сумм — масштаб описывай словами; абзацы и списки, без таблиц и без ссылок; никаких цен и денежных сумм; заголовки разделов ровно как в шаблоне.`)
 	return b.String()
 }
 

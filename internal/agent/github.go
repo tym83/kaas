@@ -21,8 +21,34 @@ type GitHub struct {
 	HTTP    *http.Client
 	// MaxDetails caps per-poll commit detail requests (for the diffstat).
 	MaxDetails int
+	// Identity is the drift bot: only its commits, PRs and releases are
+	// kvaps' work. Mirrored upstream history by real people is never
+	// reported. An empty identity reports nothing.
+	Identity Identity
 
 	lastRemaining int // X-RateLimit-Remaining of the last response, -1 unknown
+}
+
+// Identity names the drift-evolver commit identity. drift-evolver sets
+// author and committer to the same name and email and normalizes every
+// message to end with an "Assisted-by:" trailer.
+type Identity struct {
+	Email string // author and committer email of drift commits
+	Login string // GitHub login of drift PRs and releases
+}
+
+// DriftIdentity is what drift-evolver (tenant-kuberoot, evolve.sh) uses.
+var DriftIdentity = Identity{Email: "90071493+tym83@users.noreply.github.com", Login: "tym83"}
+
+// isDrift reports whether a commit was made by drift-evolver itself: author
+// and committer are the drift identity (upstream squash merges have the
+// committer "GitHub") and the message carries the trailer it adds.
+func (id Identity) isDrift(c ghCommit) bool {
+	e := strings.ToLower(id.Email)
+	return e != "" &&
+		strings.ToLower(c.Commit.Author.Email) == e &&
+		strings.ToLower(c.Commit.Committer.Email) == e &&
+		strings.Contains(c.Commit.Message, "\nAssisted-by:")
 }
 
 // GHEvent is one thing that happened in a watched repository.
@@ -150,11 +176,13 @@ type ghCommit struct {
 	Commit struct {
 		Message string `json:"message"`
 		Author  struct {
-			Name string    `json:"name"`
-			Date time.Time `json:"date"`
+			Name  string    `json:"name"`
+			Email string    `json:"email"`
+			Date  time.Time `json:"date"`
 		} `json:"author"`
 		Committer struct {
-			Date time.Time `json:"date"`
+			Email string    `json:"email"`
+			Date  time.Time `json:"date"`
 		} `json:"committer"`
 	} `json:"commit"`
 	Author *struct {
@@ -246,8 +274,8 @@ func (g *GitHub) Poll(ctx context.Context, st *GHState, repo string, now time.Ti
 			if !fresh(repo+"@"+c.SHA, t) || len(c.Parents) > 1 {
 				continue // merges show up as merged PRs
 			}
-			if c.Author != nil && isBot(c.Author.Login, c.Author.Type) {
-				continue
+			if !g.Identity.isDrift(c) || (c.Author != nil && isBot(c.Author.Login, c.Author.Type)) {
+				continue // upstream history, real people, dependabot
 			}
 			title, body, _ := strings.Cut(strings.TrimSpace(c.Commit.Message), "\n")
 			ev := GHEvent{Repo: repo, Kind: "commit", SHA: c.SHA, Title: title, Body: trimBody(body), Author: c.Commit.Author.Name, Time: t}
@@ -271,7 +299,7 @@ func (g *GitHub) Poll(ctx context.Context, st *GHState, repo string, now time.Ti
 	if !nm {
 		open := 0
 		for _, p := range pulls {
-			if isBot(p.User.Login, p.User.Type) {
+			if isBot(p.User.Login, p.User.Type) || g.Identity.Login == "" || !strings.EqualFold(p.User.Login, g.Identity.Login) {
 				continue
 			}
 			if p.State == "open" {
@@ -295,7 +323,7 @@ func (g *GitHub) Poll(ctx context.Context, st *GHState, repo string, now time.Ti
 	}
 	if !nm {
 		for _, r := range releases {
-			if r.Draft || r.PublishedAt.IsZero() {
+			if r.Draft || r.PublishedAt.IsZero() || g.Identity.Login == "" || !strings.EqualFold(r.Author.Login, g.Identity.Login) {
 				continue
 			}
 			if fresh(repo+"!"+r.TagName, r.PublishedAt) {

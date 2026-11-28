@@ -105,6 +105,9 @@ spec:
               value: /data
             - name: SITE_SRC
               value: /srv/site
+            # Review posts stay off until a stronger model is available.
+            - name: AGENT_BLOG
+              value: "off"
           resources:
             requests:
               cpu: 50m

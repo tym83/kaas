@@ -84,7 +84,11 @@ func main() {
 			Model:   env("LLM_MODEL", "gpt-oss-20b"),
 			Log:     log,
 		},
-		GitHub:   &agent.GitHub{},
+		GitHub: &agent.GitHub{Identity: agent.Identity{
+			Email: env("DRIFT_EMAIL", agent.DriftIdentity.Email),
+			Login: env("DRIFT_LOGIN", agent.DriftIdentity.Login),
+		}},
+		Blog:     env("AGENT_BLOG", "off") == "on",
 		Loc:      loc,
 		Log:      log,
 		Lookback: *lookback,

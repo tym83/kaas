@@ -104,7 +104,7 @@ func newTestAgent(t *testing.T, llmURL, ghURL string, now time.Time) (*Agent, st
 		SiteSrc:   filepath.Join(dir, "site"),
 		Repos:     []string{"tym83/cozystack-drift"},
 		LLM:       &LLM{BaseURL: llmURL + "/v1", Sleep: func(context.Context, time.Duration) error { return nil }},
-		GitHub:    &GitHub{BaseURL: ghURL},
+		GitHub:    &GitHub{BaseURL: ghURL, Identity: DriftIdentity},
 		Loc:       loc,
 		Lookback:  3 * time.Hour,
 		Seed:      42,
@@ -120,8 +120,8 @@ func TestOnceWritesOverlay(t *testing.T) {
 	now := time.Date(2026, 11, 30, 10, 5, 0, 0, time.UTC)
 	llm, _ := fakeLLM(t, true)
 	gh := &fakeGitHub{full: map[string]int{}, pulls: "[]", releases: "[]"}
-	gh.commits = "[" + commitJSON("cccccccccccc", "fix(postgres): keep the image", now.Add(-time.Hour), 1, "kvaps") + "," +
-		commitJSON("dddddddddddd", "fix(postgres): check the locale", now.Add(-50*time.Minute), 1, "kvaps") + "]"
+	gh.commits = "[" + commitJSON("cccccccccccc", "fix(postgres): keep the image", now.Add(-time.Hour), 1) + "," +
+		commitJSON("dddddddddddd", "fix(postgres): check the locale", now.Add(-50*time.Minute), 1) + "]"
 	ghSrv := httptest.NewServer(gh)
 	defer ghSrv.Close()
 
@@ -260,5 +260,20 @@ func TestLLMBacksOffWhileBusy(t *testing.T) {
 	}
 	if slept < 3*time.Minute || slots.Load() < 3 {
 		t.Fatalf("slept %v over %d checks", slept, slots.Load())
+	}
+}
+
+func TestBlogOffByDefault(t *testing.T) {
+	llm, calls := fakeLLM(t, false)
+	a, _ := newTestAgent(t, llm.URL, "http://127.0.0.1:1", time.Date(2026, 11, 30, 21, 0, 0, 0, time.UTC))
+	if a.blogEligible() || Weights(a.st.Mood, a.blogEligible())[RoutineBlog] != 0 {
+		t.Fatal("blog eligible while off")
+	}
+	if err := a.runRoutine(context.Background(), RoutineBlog); err == nil || calls.Load() != 0 {
+		t.Fatalf("blog ran while off: err=%v calls=%d", err, calls.Load())
+	}
+	a.cfg.Blog = true
+	if !a.blogEligible() {
+		t.Fatal("blog not eligible when on")
 	}
 }
