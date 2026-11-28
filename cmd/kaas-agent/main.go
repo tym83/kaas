@@ -84,7 +84,7 @@ func main() {
 			Model:   env("LLM_MODEL", "gpt-oss-20b"),
 			Log:     log,
 		},
-		Writer: writerLLM(log),
+		Writer: writer(log),
 		GitHub: &agent.GitHub{Identity: agent.Identity{
 			Email: env("DRIFT_EMAIL", agent.DriftIdentity.Email),
 			Login: env("DRIFT_LOGIN", agent.DriftIdentity.Login),
@@ -122,9 +122,27 @@ func main() {
 	_ = a.Run(ctx) // returns on SIGTERM
 }
 
-// writerLLM configures the optional remote model for long texts from
-// WRITER_BASE_URL, WRITER_MODEL and WRITER_API_KEY; nil when unset.
-func writerLLM(log *slog.Logger) *agent.LLM {
+// writer configures the optional model for long texts. WRITER_MODE=kimi-cli
+// runs the Kimi Code CLI logged in to the owner's account (KIMI_CODE_HOME,
+// default /data/kimi; KIMI_TIMEOUT, default 10m). Otherwise WRITER_BASE_URL,
+// WRITER_MODEL and WRITER_API_KEY select an OpenAI-compatible API; nil when
+// neither is set.
+func writer(log *slog.Logger) agent.Completer {
+	if env("WRITER_MODE", "api") == "kimi-cli" {
+		home := env("KIMI_CODE_HOME", "/data/kimi")
+		timeout, err := time.ParseDuration(env("KIMI_TIMEOUT", "10m"))
+		if err != nil {
+			log.Error("bad KIMI_TIMEOUT, using 10m", "err", err)
+			timeout = 10 * time.Minute
+		}
+		log.Info("writer: kimi CLI", "home", home, "timeout", timeout.String())
+		return &agent.KimiCLI{
+			Home:      home,
+			Timeout:   timeout,
+			Log:       log,
+			LoginHint: env("KIMI_LOGIN_HINT", "kubectl -n tenant-kaas exec -it deploy/kaas-site -c kaas-agent -- kimi-login"),
+		}
+	}
 	base, key := os.Getenv("WRITER_BASE_URL"), os.Getenv("WRITER_API_KEY")
 	if base == "" || key == "" {
 		return nil

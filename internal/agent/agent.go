@@ -24,8 +24,10 @@ type Config struct {
 	Repos     []string // watched GitHub repos, owner/name
 	LLM       *LLM
 	// Writer, when set, writes the long texts (ideas, reports, blog posts);
-	// short log lines stay on LLM.
-	Writer *LLM
+	// short log lines stay on LLM. A writer that is not ready yet (Kimi CLI
+	// not logged in) hands ideas and reports back to LLM and keeps the
+	// blog off; one with an exhausted quota pauses them all.
+	Writer Completer
 	GitHub *GitHub
 	Loc    *time.Location // Europe/Prague
 	Log    *slog.Logger
@@ -185,11 +187,15 @@ func (a *Agent) Run(ctx context.Context) error {
 			a.st.NextPoll = now.Add(a.cfg.PollEvery)
 			_ = a.pollGitHub(ctx) // logged inside
 		}
+		quota := errors.Is(a.writerReady(), ErrQuota)
 		for _, an := range Anchors {
-			if an.Due(a.now(), a.st.Seed, a.st.Done[an.Name]) {
-				// A busy model is retried on the next pass; any other
-				// failure (gates, duplicates) gives up for this period.
-				if err := a.runAnchor(ctx, an.Name); !errors.Is(err, ErrBusy) {
+			// Every anchor writes long texts: while the writer's quota is
+			// exhausted they wait for the backoff to pass.
+			if !quota && an.Due(a.now(), a.st.Seed, a.st.Done[an.Name]) {
+				// A busy model or an exhausted quota is retried on the next
+				// pass; any other failure (gates, duplicates) gives up for
+				// this period.
+				if err := a.runAnchor(ctx, an.Name); !errors.Is(err, ErrBusy) && !errors.Is(err, ErrQuota) {
 					a.st.Done[an.Name] = an.Period(a.now())
 				}
 			}
@@ -222,10 +228,7 @@ func minTime(ts ...time.Time) time.Time {
 }
 
 func (a *Agent) blogEligible() bool {
-	if !a.cfg.Blog {
-		return false
-	}
-	if !a.cfg.Blog || a.cfg.Writer == nil {
+	if !a.cfg.Blog || a.cfg.Writer == nil || a.writerReady() != nil {
 		return false
 	}
 	return a.st.LastBlog.IsZero() || a.now().Sub(a.st.LastBlog) >= BlogGap
@@ -287,6 +290,9 @@ func (a *Agent) runRoutine(ctx context.Context, r Routine) error {
 	case RoutineBlog:
 		if !a.cfg.Blog || a.cfg.Writer == nil {
 			err = errors.New("blog is off (AGENT_BLOG) or no writer model (WRITER_*)")
+			break
+		}
+		if err = a.writerReady(); err != nil {
 			break
 		}
 		err = a.doBlog(ctx)

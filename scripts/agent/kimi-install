@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Installs the Kimi Code CLI into $KIMI_CODE_HOME/bin with the official
+# installer (the same one drift-evolver uses). The installer resolves the
+# latest version, fetches its manifest and checks the binary's SHA-256
+# against it. Runs as the container's non-root user: only the data volume
+# is written.
+set -euo pipefail
+KIMI_HOME=${KIMI_CODE_HOME:-/data/kimi}
+INSTALLER_URL=${KIMI_INSTALLER_URL:-https://code.kimi.com/kimi-code/install.sh}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$KIMI_HOME/home"
+echo "installing the Kimi Code CLI into $KIMI_HOME/bin" >&2
+curl -fsSL --retry 3 "$INSTALLER_URL" -o "$tmp/install.sh"
+env -i HOME="$KIMI_HOME/home" PATH=/usr/local/bin:/usr/bin:/bin TMPDIR="$tmp" LANG=C.UTF-8 \
+  KIMI_CODE_HOME="$KIMI_HOME" KIMI_INSTALL_DIR="$KIMI_HOME" KIMI_NO_MODIFY_PATH=1 \
+  ${KIMI_VERSION:+KIMI_VERSION="$KIMI_VERSION"} \
+  bash "$tmp/install.sh" >&2
+"$KIMI_HOME/bin/kimi" --version >&2

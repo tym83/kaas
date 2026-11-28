@@ -43,7 +43,27 @@ COPY --from=site /src/site/public ./site/public
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/kaas-site ./cmd/kaas-site \
  && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/kaas-agent ./cmd/kaas-agent
 
-# 4. Runtime: both binaries, hugo and the site sources.
+# 4. Agent runtime (ghcr.io/tym83/kaas-agent, built with --target agent):
+#    the kaas-agent binary, the site sources it reads, and what the Kimi Code
+#    CLI needs. The CLI itself is installed at container start into the data
+#    volume (/data/kimi/bin), where its login lives too.
+FROM debian:bookworm-20261104-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc AS agent
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl tar gzip \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd -g 65532 nonroot \
+ && useradd -u 65532 -g 65532 -d /data/kimi/home -M -s /bin/bash nonroot
+COPY --from=build /out/kaas-agent /kaas-agent
+COPY --from=site /srv/site /srv/site
+COPY scripts/agent/kaas-agent-start scripts/agent/kimi-install scripts/agent/kimi-login /usr/local/bin/
+ENV DATA_DIR=/data \
+    SITE_SRC=/srv/site \
+    KIMI_CODE_HOME=/data/kimi
+USER 65532:65532
+ENTRYPOINT ["/usr/local/bin/kaas-agent-start"]
+
+# 5. Site runtime (ghcr.io/tym83/kaas-site, the default target): both
+#    binaries, hugo and the site sources.
 FROM gcr.io/distroless/static:nonroot
 COPY --from=build /out/kaas-site /kaas-site
 COPY --from=build /out/kaas-agent /kaas-agent

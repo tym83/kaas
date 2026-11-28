@@ -113,8 +113,38 @@ It never posts outside the site: no Slack, Telegram or GitHub writes.
 | `TZ` | `Europe/Prague` | Time zone of the anchors |
 | `BANNED_TERMS` | empty | Extra terms the gates reject |
 | `AGENT_BLOG` | `off` | `on` enables short deep-dive posts (needs a writer model) |
-| `WRITER_BASE_URL`, `WRITER_MODEL`, `WRITER_API_KEY` | unset | optional remote OpenAI-compatible model for long texts (ideas, reports, posts), e.g. Kimi Code `https://api.kimi.com/coding/v1`, `kimi-for-coding`; short log lines stay on the local model |
+| `WRITER_MODE` | `api` | `kimi-cli`: long texts (ideas, reports, posts) are written by the Kimi Code CLI (see below); short log lines stay on the local model |
+| `KIMI_CODE_HOME`, `KIMI_TIMEOUT` | `/data/kimi`, `10m` | `kimi-cli` mode: CLI binary (`bin/kimi`), login and sessions; timeout of one call |
+| `WRITER_BASE_URL`, `WRITER_MODEL`, `WRITER_API_KEY` | unset | `api` mode: optional remote OpenAI-compatible model for long texts, e.g. Kimi Code `https://api.kimi.com/coding/v1`, `kimi-for-coding` (not used in the workshop deployment) |
 | `DRIFT_EMAIL`, `DRIFT_LOGIN` | drift-evolver's identity (`tym83`) | Whose commits, PRs and releases are kvaps' work |
+
+### Kimi Code CLI writer
+
+With `WRITER_MODE=kimi-cli` the agent runs the official
+[Kimi Code CLI](https://moonshotai.github.io/kimi-code/) logged in to the
+owner's Kimi account, the same way drift-evolver does; no API key is
+involved. Each long text is one `kimi --agent-file <file> -p "<prompt>"`
+call: a fresh empty work directory, an agent file whose body is the voice
+brief and which allows no tools (`tools: []`), a clean environment
+(`HOME`, `PATH`, `KIMI_CODE_HOME` and locale only), one call at a time,
+`KIMI_TIMEOUT` per call. The answer is the CLI's stdout without the resume
+hint and the leading `• `.
+
+The container (`ghcr.io/tym83/kaas-agent`, Debian slim, uid 65532) installs
+the CLI at start into `/data/kimi/bin` if it is missing (`kimi-install`: the
+official installer, which checks the binary's SHA-256 from the release
+manifest). The login is done once and lives on the volume:
+
+```sh
+kubectl --context <ctx> -n tenant-kaas exec -it deploy/kaas-site -c kaas-agent -- kimi-login
+```
+
+It is a device-code login: open the printed URL in a browser and confirm
+the code. Until then the agent logs `kimi CLI is not logged in` every 10
+minutes, ideas and reports are written by the local model and the blog
+waits. When the CLI reports `reason: failed` (the plan's quota is
+exhausted) every writer routine is skipped for 30 minutes, doubling up to
+4 hours while it repeats; one answer resets the backoff.
 
 Dry run of every routine into a temporary overlay, against a port-forwarded
 model, with a fake clock so the last day of the forks has activity:
@@ -134,9 +164,12 @@ are described in `SPEC-site.md`.
 
 ## Deploy
 
-Images are pushed to `ghcr.io/tym83/kaas-site` on every push to `main`. The
-image carries both binaries, a pinned static `hugo` and the site sources in
-`/srv/site`; the pod runs `kaas-site` and the `kaas-agent` sidecar from it.
+Two images are built from the one `Dockerfile` and pushed on every push to
+`main`. `ghcr.io/tym83/kaas-site` (distroless, the default target) carries
+both binaries, a pinned static `hugo` and the site sources in `/srv/site`;
+the pod's `kaas-site` container runs it. `ghcr.io/tym83/kaas-agent`
+(`--target agent`, Debian slim) carries the `kaas-agent` binary, the site
+sources and what the Kimi Code CLI needs; the sidecar runs it.
 
 ```sh
 make manifests                                   # copies the persona, renders
