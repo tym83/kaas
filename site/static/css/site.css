@@ -247,6 +247,7 @@ h3 { font-size: 1.05rem; margin: 1.4em 0 0.4em; }
 .slack__side button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 6px; border: 0; background: none; color: var(--muted); padding: 4px 14px; font: 0.88rem var(--font-mono); text-align: left; cursor: pointer; }
 .slack__side button:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); color: var(--fg); }
 .slack__side button.has-items { color: var(--fg); font-weight: 600; }
+.slack__side button:not(.is-unread) .cnt { display: none; }
 .slack__side button.is-active { background: var(--fg); color: var(--bg); }
 .slack__chname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cnt { flex: none; font-size: 0.7rem; padding: 0 6px; border-radius: 999px; background: var(--accent); color: var(--ink); font-weight: 700; }
