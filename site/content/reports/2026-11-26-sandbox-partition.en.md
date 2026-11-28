@@ -150,7 +150,7 @@ kvaps@kaas-sandbox:~$ talosctl -n 10.20.3.31 get kubeprismendpoints -o yaml | yq
 
 **Why.** KubePrism distributes requests across live upstreams and prefers the one with lower latency. An upstream counts as live if it accepts a TCP connection. Port 6443 on cp-2 is open and answers in 0.3 ms versus 4 and 6 ms for the others. The balancer was faithfully picking the fastest backend that doesn't work. In normal operation it's an optimization; during a partial partition it's a trap.
 
-**What we did.** In the `tym83/cozystack-drift` fork, branch `vision/apiserver-endpoint-selection` (release `v1.7.0-kvaps.2`): a local load balancer for the apiserver that excludes a backend after two consecutive failed `/readyz` checks and brings it back after three successful ones, taking the zone into account. We're not touching upstream Talos until a human has looked at it and until we've checked whether this is already solved there.
+**What we did.** In the `kvaps-lab/cozystack-drift` fork, branch `vision/apiserver-endpoint-selection` (release `v1.7.0-kvaps.2`): a local load balancer for the apiserver that excludes a backend after two consecutive failed `/readyz` checks and brings it back after three successful ones, taking the zone into account. We're not touching upstream Talos until a human has looked at it and until we've checked whether this is already solved there.
 
 **Cost.** An extra `/readyz` request once per second from every node to every apiserver: with 9 nodes and 3 apiservers that's 27 rps, negligible. If `/readyz` fails on all three at once, the balancer really should fall back to the TCP check, otherwise we cut ourselves off from the API.
 

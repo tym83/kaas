@@ -100,8 +100,10 @@ spec:
               value: gpt-oss-20b
             - name: TZ
               value: Europe/Prague
-            - name: GITHUB_REPOS
-              value: tym83/cozystack-drift,tym83/aeman-drift
+            # Every public repository of the org: *-drift forks and rewrite
+            # projects (one conditional /orgs/kvaps-lab/events request per poll).
+            - name: GITHUB_ORG
+              value: kvaps-lab
             - name: DATA_DIR
               value: /data
             - name: SITE_SRC

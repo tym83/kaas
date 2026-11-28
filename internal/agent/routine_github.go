@@ -69,7 +69,18 @@ func (a *Agent) pollGitHub(ctx context.Context) error {
 	events := a.st.PendingGH
 	a.st.PendingGH = nil
 	var errs []error
+	if a.cfg.Org != "" {
+		evs, err := a.cfg.GitHub.PollOrg(ctx, &a.st.GitHub, a.cfg.Org, now, a.cfg.Lookback)
+		events = append(events, evs...)
+		if err != nil {
+			a.log.Warn("github poll", "org", a.cfg.Org, "err", err)
+			errs = append(errs, err)
+		}
+	}
 	for _, repo := range a.cfg.Repos {
+		if a.cfg.Org != "" {
+			break
+		}
 		evs, err := a.cfg.GitHub.Poll(ctx, &a.st.GitHub, repo, now, a.cfg.Lookback)
 		events = append(events, evs...)
 		if err != nil {
@@ -123,18 +134,38 @@ func short(sha string) string {
 	return sha
 }
 
+// isFork reports whether repo is one of the drift forks (named *-drift);
+// every other repository of the org is a rewrite project.
+func isFork(repo string) bool { return strings.HasSuffix(repo, "-drift") }
+
 func category(repo string) string {
-	if strings.Contains(repo, "aeman") {
+	switch {
+	case strings.Contains(repo, "aeman"):
 		return "aeman"
+	case isFork(repo):
+		return "fork"
 	}
-	return "fork"
+	return "rewrite"
+}
+
+// repos is the watched repository list: the org's public repositories in
+// org mode, Repos otherwise.
+func (a *Agent) repos() []string {
+	if a.cfg.Org != "" {
+		return a.st.GitHub.OrgRepos
+	}
+	return a.cfg.Repos
 }
 
 // githubEntry writes one #github entry with a model-made «why».
 func (a *Agent) githubEntry(ctx context.Context, g group) (Entry, error) {
 	seed, r := a.actionSeed()
 	var facts strings.Builder
-	fmt.Fprintf(&facts, "Repository: %s (your fork; an automated evolver pushes AI-made changes there).\n", g.repo)
+	if isFork(g.repo) || a.cfg.Org == "" {
+		fmt.Fprintf(&facts, "Repository: %s (your fork; an automated evolver pushes AI-made changes there).\n", g.repo)
+	} else {
+		fmt.Fprintf(&facts, "Repository: %s (your rewrite project: an existing tool rebuilt from scratch; an automated evolver pushes AI-made changes there).\n", g.repo)
+	}
 	head := g.events[0]
 	switch head.Kind {
 	case "commit":

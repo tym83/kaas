@@ -78,7 +78,8 @@ func main() {
 		Overlay:   *overlay,
 		StatePath: *state,
 		SiteSrc:   *siteSrc,
-		Repos:     list(env("GITHUB_REPOS", "tym83/cozystack-drift,tym83/aeman-drift")),
+		Repos:     list(env("GITHUB_REPOS", "kvaps-lab/cozystack-drift,kvaps-lab/aeman-drift")),
+		Org:       os.Getenv("GITHUB_ORG"),
 		LLM: &agent.LLM{
 			BaseURL: env("LLM_BASE_URL", "http://127.0.0.1:8081"),
 			Model:   env("LLM_MODEL", "gpt-oss-20b"),

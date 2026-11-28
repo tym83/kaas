@@ -52,7 +52,7 @@ Agent entries have ids `<date>-aNNN`, carry `"generated": true` and may set `eve
 
 | Routine | When | Writes |
 | --- | --- | --- |
-| GitHub | every 10 min, conditional requests; only drift-evolver's own commits (drift identity as author and committer plus its `Assisted-by:` trailer), never mirrored upstream history | `#github` entries (author `github`, category `fork` or `aeman`), one per commit burst, PR opened/merged, release; text `commit <sha>: <why>`, `PR #<n> влит: …`, `release <tag>: …` |
+| GitHub | every 10 min, conditional requests; with `GITHUB_ORG=kvaps-lab` every public repo of the org, found through one `/orgs/kvaps-lab/events` request per poll; only drift-evolver's own commits (drift identity as author and committer plus its `Assisted-by:` trailer), never mirrored upstream history | `#github` entries (author `github`, category `fork` or `aeman` for `*-drift` repos, `rewrite` for the other org repos), one per commit burst, PR opened/merged, release; text `commit <sha>: <why>`, `PR #<n> влит: …`, `release <tag>: …` |
 | Startup idea | ~09:00±20m | `content/ideas/<date>-<slug>.md` + `.en.md` with the 7 sections; `#ideas` entry, milestone `idea`. New titles are compared with every existing idea (stem Jaccard ≥ 0.45 or same slug = repeat) |
 | Daily report | ~10:00±15m | `content/reports/<date>-daily.md` + `.en.md` (`doc_kind: daily`), from the last 24 h of fork activity and own entries; `#reports` entry |
 | Weekly report | Saturday ~19:00±40m | `<date>-weekly.md` (`doc_kind: weekly`), last 7 days |

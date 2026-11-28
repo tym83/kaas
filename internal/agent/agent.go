@@ -21,8 +21,11 @@ type Config struct {
 	Overlay   string   // overlay root (content/ and data/)
 	StatePath string   // persisted State
 	SiteSrc   string   // base site sources, read for dedup and existing pages
-	Repos     []string // watched GitHub repos, owner/name
-	LLM       *LLM
+	Repos     []string // watched GitHub repos, owner/name (when Org is empty)
+	// Org, when set, watches every public repository of this GitHub org
+	// instead of Repos (*-drift repos are forks, the rest rewrites).
+	Org string
+	LLM *LLM
 	// Writer, when set, writes the long texts (ideas, reports, blog posts);
 	// short log lines stay on LLM. A writer that is not ready yet (Kimi CLI
 	// not logged in) hands ideas and reports back to LLM and keeps the

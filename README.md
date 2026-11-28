@@ -85,7 +85,14 @@ It never posts outside the site: no Slack, Telegram or GitHub writes.
   identity (`DRIFT_EMAIL`) and the message has its `Assisted-by:` trailer;
   PRs and releases only from `DRIFT_LOGIN`. Mirrored upstream history by real
   people and bot activity (dependabot) are never reported. The first poll of a repo only reports the last
-  `-lookback` (3 h).
+  `-lookback` (3 h). With `GITHUB_ORG` the repository list is the org's
+  public repositories (refreshed hourly) and each poll is one conditional
+  request to `/orgs/<org>/events`; only repositories with new pushes, PRs or
+  releases are then polled, and only for the lists those events need, which
+  keeps the agent well under the 60 requests/hour anonymous limit. A new
+  repository gets one full poll; when the org feed fails, every repository is
+  polled. A repository that moved into the org keeps what was already
+  reported under its old name.
 - **Output.** Everything is written in Russian and English: entries with
   `what` / `what_en`, pages as `<name>.md` + `<name>.en.md` with
   `generated: true` in the front matter, `data/status.json` after every
@@ -107,7 +114,8 @@ It never posts outside the site: no Slack, Telegram or GitHub writes.
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `LLM_BASE_URL`, `LLM_MODEL` | `http://127.0.0.1:8081`, `gpt-oss-20b` | Model |
-| `GITHUB_REPOS` | `tym83/cozystack-drift,tym83/aeman-drift` | Watched repositories |
+| `GITHUB_ORG` | unset | Watch every public repository of this org (`kvaps-lab`): `*-drift` repos are the forks (`#github`, category `fork`/`aeman`), the rest are rewrite projects (`#github`, category `rewrite`). Replaces `GITHUB_REPOS` |
+| `GITHUB_REPOS` | `kvaps-lab/cozystack-drift,kvaps-lab/aeman-drift` | Watched repositories when `GITHUB_ORG` is unset |
 | `DATA_DIR` | `./data` | Overlay in `overlay/`, state in `agent/state.json` |
 | `SITE_SRC` | `site` | Base sources, read for idea dedup and existing pages |
 | `TZ` | `Europe/Prague` | Time zone of the anchors |
