@@ -23,6 +23,19 @@
 
     var state = { ch: "", q: "", cat: [], where: "", period: "", result: "" };
 
+    // Unread markers, Slack-style: per-channel "last seen" timestamps live in
+    // this browser only. A first visit treats the last 24 hours as unread.
+    var SEEN_KEY = "kvaps.log.seen.v1";
+    var seen = null;
+    try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || "null"); } catch (e) { seen = null; }
+    if (!seen || typeof seen !== "object") seen = { _base: Date.now() / 1000 - 86400 };
+    function lastSeen(ch) { return seen[ch] || seen._base || 0; }
+    function markSeen(ch) {
+      var now = Date.now() / 1000;
+      if (ch) { seen[ch] = now; } else { seen = { _base: now }; }
+      try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) { /* storage unavailable */ }
+    }
+
     if (full) {
       var p = new URLSearchParams(location.search);
       state.ch = p.get("ch") || "";
@@ -70,11 +83,12 @@
 
     function apply(scroll) {
       var now = Date.now() / 1000;
+      markSeen(state.ch);
       var counts = { "": 0 };
       var shown = 0;
       msgs.forEach(function (m) {
         var ok = matches(m, now);
-        if (ok) {
+        if (ok && Number(m.dataset.ts) > lastSeen(m.dataset.ch)) {
           counts[""]++;
           counts[m.dataset.ch] = (counts[m.dataset.ch] || 0) + 1;
         }
@@ -91,6 +105,7 @@
         cnt.textContent = n;
         cnt.hidden = !n;
         b.classList.toggle("has-items", n > 0);
+        b.classList.toggle("is-unread", n > 0);
         var active = b.dataset.ch === state.ch;
         b.classList.toggle("is-active", active);
         if (active) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
