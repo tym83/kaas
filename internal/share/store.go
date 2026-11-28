@@ -1,5 +1,7 @@
-// Package share stores chat answers that visitors chose to share.
-// Each answer is a small JSON file on a volume, addressed by a random id.
+// Package share stores chat answers. The server records every completed
+// answer itself; a visitor can only publish a recorded answer by its id, so
+// a shared page always shows text the model really produced. Each answer is
+// a small JSON file on a volume, addressed by a random id.
 package share
 
 import (
@@ -38,15 +40,22 @@ var (
 	idPattern = regexp.MustCompile(`^[0-9A-Za-z]{10}$`)
 )
 
-// Entry is one shared answer.
+// Entry is one recorded answer.
 type Entry struct {
 	ID       string `json:"id"`
 	Question string `json:"question"`
 	Answer   string `json:"answer"`
-	// Lang is the page language the answer was shared from ("ru" or "en").
+	// Lang is the page language the answer was given in ("ru" or "en").
 	// Entries saved before the site became bilingual have none: Russian.
 	Lang    string    `json:"lang,omitempty"`
 	Created time.Time `json:"created"`
+	// Server marks entries the server recorded from its own stream.
+	// Entries without it were posted by clients and are never shown.
+	Server bool `json:"server,omitempty"`
+	// Verdict is the safety check result the answer passed.
+	Verdict string `json:"verdict,omitempty"`
+	// Shared is set once a visitor publishes the answer.
+	Shared bool `json:"shared,omitempty"`
 }
 
 // Store keeps entries as <dir>/<id>.json.
@@ -66,16 +75,16 @@ func NewStore(dir string) (*Store, error) {
 // ValidID reports whether id has the share id shape.
 func ValidID(id string) bool { return idPattern.MatchString(id) }
 
-// Save stores a question and answer shared from page language l and returns
-// the new entry. Inputs are trimmed and truncated to their caps on a rune
-// boundary; l is normalized to a supported language.
-func (s *Store) Save(question, answer, l string) (Entry, error) {
+// Record stores an answer the server produced in page language l, with the
+// verdict it passed, and returns the new unpublished entry. Inputs are
+// trimmed and truncated to their caps on a rune boundary.
+func (s *Store) Record(question, answer, l, verdict string) (Entry, error) {
 	question = truncate(strings.TrimSpace(question), MaxQuestionBytes)
 	answer = truncate(strings.TrimSpace(answer), MaxAnswerBytes)
 	if question == "" || answer == "" {
 		return Entry{}, ErrInvalid
 	}
-	data := Entry{Question: question, Answer: answer, Lang: lang.Normalize(l), Created: s.now().UTC()}
+	data := Entry{Question: question, Answer: answer, Lang: lang.Normalize(l), Created: s.now().UTC(), Server: true, Verdict: verdict}
 	for range 5 {
 		id, err := newID()
 		if err != nil {
@@ -103,6 +112,70 @@ func (s *Store) Save(question, answer, l string) (Entry, error) {
 		return data, nil
 	}
 	return Entry{}, errors.New("share: could not allocate a unique id")
+}
+
+// Publish marks a recorded answer as shared and returns it. Publishing
+// twice is fine. Entries the server did not record are ErrNotFound.
+func (s *Store) Publish(id string) (Entry, error) {
+	e, err := s.Get(id)
+	if err != nil {
+		return Entry{}, err
+	}
+	if !e.Server {
+		return Entry{}, ErrNotFound
+	}
+	if e.Shared {
+		return e, nil
+	}
+	e.Shared = true
+	raw, err := json.Marshal(e)
+	if err != nil {
+		return Entry{}, fmt.Errorf("share: encode: %w", err)
+	}
+	tmp := s.path(id) + ".tmp"
+	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
+		return Entry{}, fmt.Errorf("share: write: %w", err)
+	}
+	if err := os.Rename(tmp, s.path(id)); err != nil {
+		return Entry{}, fmt.Errorf("share: rename: %w", err)
+	}
+	return e, nil
+}
+
+// Public loads a published, server-recorded entry. Anything else, including
+// legacy entries posted by clients, is ErrNotFound.
+func (s *Store) Public(id string) (Entry, error) {
+	e, err := s.Get(id)
+	if err != nil {
+		return Entry{}, err
+	}
+	if !e.Server || !e.Shared {
+		return Entry{}, ErrNotFound
+	}
+	return e, nil
+}
+
+// Prune removes recorded answers nobody published that are older than
+// maxAge, so the volume does not keep every question forever. Published and
+// legacy entries stay. It returns the number of removed entries.
+func (s *Store) Prune(maxAge time.Duration) (int, error) {
+	files, err := filepath.Glob(filepath.Join(s.dir, "*.json"))
+	if err != nil {
+		return 0, fmt.Errorf("share: list: %w", err)
+	}
+	cutoff := s.now().Add(-maxAge)
+	n := 0
+	for _, f := range files {
+		e, err := s.Get(strings.TrimSuffix(filepath.Base(f), ".json"))
+		if err != nil || !e.Server || e.Shared || e.Created.After(cutoff) {
+			continue
+		}
+		if err := os.Remove(f); err != nil {
+			return n, fmt.Errorf("share: prune: %w", err)
+		}
+		n++
+	}
+	return n, nil
 }
 
 // Get loads an entry by id.

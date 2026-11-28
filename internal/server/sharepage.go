@@ -127,7 +127,7 @@ type sharePage struct {
 }
 
 func (s *Server) handleSharePage(w http.ResponseWriter, r *http.Request) {
-	e, err := s.cfg.Shares.Get(r.PathValue("id"))
+	e, err := s.cfg.Shares.Public(r.PathValue("id"))
 	if errors.Is(err, share.ErrInvalid) || errors.Is(err, share.ErrNotFound) {
 		s.notFound(w, r)
 		return

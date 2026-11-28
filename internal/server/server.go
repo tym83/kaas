@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/tym83/kaas/internal/chat"
+	"github.com/tym83/kaas/internal/guard"
+	"github.com/tym83/kaas/internal/metrics"
 	"github.com/tym83/kaas/internal/ratelimit"
 	"github.com/tym83/kaas/internal/share"
 	"github.com/tym83/kaas/internal/votes"
@@ -40,6 +42,12 @@ type Streamer interface {
 	Stream(ctx context.Context, l string, msgs []chat.Message, emit func(string) error) error
 }
 
+// Classifier is the safety model asked before and after the main model.
+type Classifier interface {
+	CheckInput(ctx context.Context, user string) (guard.Verdict, error)
+	CheckOutput(ctx context.Context, user, answer string) (guard.Verdict, error)
+}
+
 // Config holds the server dependencies.
 type Config struct {
 	Site   fs.FS // built Hugo site (site/public)
@@ -50,6 +58,15 @@ type Config struct {
 	ChatLimiter  *ratelimit.Limiter // per-IP user messages
 	ShareLimiter *ratelimit.Limiter // per-IP share writes
 	Gate         *ratelimit.Gate    // concurrent upstream requests
+	Budget       *ratelimit.Budget  // global chat requests per UTC day
+
+	// Guard is the safety classifier. Nil disables it: answers are then
+	// checked by the deterministic filter only and stay shareable.
+	Guard Classifier
+	// GuardTimeout bounds one classifier call.
+	GuardTimeout time.Duration
+	// Metrics receives counters; one is created when nil.
+	Metrics *metrics.Registry
 
 	QueueWait       time.Duration // max time a request waits for a slot
 	UpstreamTimeout time.Duration // max duration of one answer
@@ -88,6 +105,15 @@ func New(cfg Config) (*Server, error) {
 	if cfg.Gate == nil {
 		cfg.Gate = ratelimit.NewGate(2, 16)
 	}
+	if cfg.Budget == nil {
+		cfg.Budget = ratelimit.NewBudget(DefaultDailyBudget)
+	}
+	if cfg.GuardTimeout == 0 {
+		cfg.GuardTimeout = 30 * time.Second
+	}
+	if cfg.Metrics == nil {
+		cfg.Metrics = metrics.New()
+	}
 	if cfg.QueueWait == 0 {
 		cfg.QueueWait = 90 * time.Second
 	}
@@ -102,7 +128,9 @@ func New(cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("server: parse templates: %w", err)
 	}
-	return &Server{cfg: cfg, log: cfg.Logger, share: tpl, version: strconv.FormatInt(time.Now().Unix(), 10)}, nil
+	s := &Server{cfg: cfg, log: cfg.Logger, share: tpl, version: strconv.FormatInt(time.Now().Unix(), 10)}
+	s.registerMetrics()
+	return s, nil
 }
 
 // Handler returns the root handler with logging and security headers.
@@ -112,6 +140,7 @@ func (s *Server) Handler() http.Handler {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))
 	})
+	mux.HandleFunc("GET /metrics", s.handleMetrics)
 	mux.HandleFunc("POST /api/chat", s.handleChat)
 	mux.HandleFunc("POST /api/share", s.handleShare)
 	mux.HandleFunc("POST /api/vote/{slug}", s.handleVote)
@@ -161,7 +190,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		start := time.Now()
 		sw := &statusWriter{ResponseWriter: w}
 		next.ServeHTTP(sw, r)
-		if r.URL.Path == "/healthz" {
+		if r.URL.Path == "/healthz" || r.URL.Path == "/metrics" {
 			return
 		}
 		s.log.Info("http",

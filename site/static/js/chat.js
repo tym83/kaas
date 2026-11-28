@@ -1,5 +1,7 @@
 // Chat with kvaps: streams /api/chat (SSE over fetch), renders a safe
-// markdown subset, adds share bars under finished answers.
+// markdown subset, adds share bars under answers the server recorded.
+// Events: token {t} appends, replace {t} swaps the whole answer for the
+// checked text, done {answer_id?, blocked?} ends the answer.
 (function () {
   "use strict";
 
@@ -121,7 +123,7 @@
     var body = turn("user");
     body.appendChild(el("p", "turn__text", text));
   }
-  function renderAnswer(question, answer, status) {
+  function renderAnswer(question, status) {
     var body = turn("assistant");
     var prose = el("div", "prose");
     body.appendChild(prose);
@@ -138,10 +140,11 @@
         st.hidden = !msg;
         st.classList.toggle("turn__status--error", !!isError);
       },
-      finish: function (text) {
+      finish: function (text, answerId) {
         view.set(text, false);
         window.Kaas.addCopyButtons(body);
-        if (text && window.KaasShare) body.appendChild(window.KaasShare.bar(window.KaasShare.forAnswer(question, text)));
+        // Only answers the server recorded can be shared.
+        if (text && answerId && window.KaasShare) body.appendChild(window.KaasShare.bar(window.KaasShare.forAnswer(question, answerId)));
       }
     };
     view.status(status);
@@ -157,7 +160,7 @@
     var lastQ = "";
     history.forEach(function (m) {
       if (m.role === "user") { lastQ = m.content; renderUser(m.content); }
-      else renderAnswer(lastQ, m.content).finish(m.content);
+      else renderAnswer(lastQ).finish(m.content, m.id);
     });
   }
 
@@ -188,11 +191,13 @@
     renderUser(question);
     history.push({ role: "user", content: question });
     save();
-    var view = renderAnswer(question, "", "");
+    var view = renderAnswer(question, "");
     view.set("", true);
     scrollDown();
 
     var answer = "";
+    var answerId = "";
+    var blocked = false;
     var failed = false;
     var frame = 0;
     function paint() {
@@ -204,6 +209,12 @@
         answer += p.t;
         view.status("");
         if (!frame) frame = requestAnimationFrame(paint);
+      } else if (ev === "replace") {
+        answer = p.t || "";
+        if (!frame) frame = requestAnimationFrame(paint);
+      } else if (ev === "done") {
+        answerId = p.answer_id || "";
+        blocked = !!p.blocked;
       } else if (ev === "queue") {
         view.status(p.message || t("queued"));
       } else if (ev === "error") {
@@ -215,7 +226,10 @@
     fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-      body: JSON.stringify({ messages: history.slice(-8), lang: window.Kaas.lang })
+      body: JSON.stringify({
+        messages: history.slice(-8).map(function (m) { return { role: m.role, content: m.content }; }),
+        lang: window.Kaas.lang
+      })
     }).then(function (r) {
       var ct = r.headers.get("Content-Type") || "";
       if (!r.ok || ct.indexOf("text/event-stream") < 0) {
@@ -243,14 +257,20 @@
       view.status(t("error_conn"), true);
     }).then(function () {
       if (frame) cancelAnimationFrame(frame);
-      if (answer) {
-        history.push({ role: "assistant", content: answer });
+      if (answer && blocked) {
+        // A refused turn stays on screen but not in the context sent back,
+        // so one refusal does not poison the rest of the conversation.
+        history.pop();
+      } else if (answer) {
+        var entry = { role: "assistant", content: answer };
+        if (answerId) entry.id = answerId;
+        history.push(entry);
       } else {
         history.pop(); // drop the unanswered question so it can be resent
         if (!failed) view.status(t("error_empty"), true);
       }
       save();
-      view.finish(answer);
+      view.finish(answer, answerId);
       busy = false;
       send.disabled = false;
       input.focus();

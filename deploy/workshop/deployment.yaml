@@ -37,6 +37,10 @@ spec:
               value: http://llm-gptoss.tenant-kaas.svc:8080
             - name: LLM_MODEL
               value: gpt-oss-20b
+            - name: GUARD_BASE_URL
+              value: http://llm-guard.tenant-kaas.svc:8080
+            - name: CHAT_DAILY_BUDGET
+              value: "3000"
             - name: PERSONA_FILE
               value: /persona/chat-system.md
             - name: SHARE_DIR

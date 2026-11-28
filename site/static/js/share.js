@@ -61,15 +61,15 @@
     return el;
   }
 
-  // Lazily creates one share link per answer.
-  function forAnswer(question, answer) {
+  // Lazily publishes one recorded answer by the id the chat stream sent.
+  function forAnswer(question, answerId) {
     var pending = null;
     return function () {
       if (!pending) {
         pending = fetch("/api/share", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question: question, answer: answer, lang: window.Kaas.lang })
+          body: JSON.stringify({ answer_id: answerId, lang: window.Kaas.lang })
         }).then(function (r) {
           if (!r.ok) throw new Error("share failed");
           return r.json();
