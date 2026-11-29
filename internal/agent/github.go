@@ -18,7 +18,9 @@ import (
 // costs nothing against the 60 requests/hour anonymous limit.
 type GitHub struct {
 	BaseURL string // default https://api.github.com
-	HTTP    *http.Client
+	// RawURL serves file contents (default https://raw.githubusercontent.com).
+	RawURL string
+	HTTP   *http.Client
 	// MaxDetails caps per-poll commit detail requests (for the diffstat).
 	MaxDetails int
 	// Identity is the drift bot: only its commits, PRs and releases are
@@ -88,6 +90,10 @@ type GHState struct {
 	OrgRepos   []string  `json:"org_repos,omitempty"`
 	OrgReposAt time.Time `json:"org_repos_at,omitzero"`
 	OrgEventID int64     `json:"org_event_id,omitempty"`
+
+	// Cache keeps the last body of conditional file and release requests
+	// (keyed like ETags), so a 304 still has content.
+	Cache map[string]string `json:"cache,omitempty"`
 }
 
 func (s *GHState) init() {
@@ -103,10 +109,16 @@ func (s *GHState) init() {
 	if s.OpenPRs == nil {
 		s.OpenPRs = map[string]int{}
 	}
+	if s.Cache == nil {
+		s.Cache = map[string]string{}
+	}
 }
 
 // ErrRateLimited means the anonymous quota is spent until PausedUntil.
 var ErrRateLimited = errors.New("github: rate limited")
+
+// ErrNotFound is a 404 from the API.
+var ErrNotFound = errors.New("github: not found")
 
 func (g *GitHub) base() string {
 	if g.BaseURL == "" {
@@ -149,6 +161,8 @@ func (g *GitHub) get(ctx context.Context, st *GHState, path string, conditional 
 	case http.StatusNotModified:
 		return true, nil
 	case http.StatusOK:
+	case http.StatusNotFound:
+		return false, fmt.Errorf("%w: %s", ErrNotFound, path)
 	case http.StatusForbidden, http.StatusTooManyRequests:
 		if st.PausedUntil.IsZero() {
 			st.PausedUntil = time.Now().Add(15 * time.Minute)
@@ -426,4 +440,102 @@ func trimBody(s string) string {
 		out = string(r[:500]) + "…"
 	}
 	return out
+}
+
+func (g *GitHub) rawBase() string {
+	if g.RawURL == "" {
+		return "https://raw.githubusercontent.com"
+	}
+	return strings.TrimRight(g.RawURL, "/")
+}
+
+// RawFile reads a file of the default branch from raw.githubusercontent.com
+// (no API quota), conditionally with the cached ETag. The text is cut to
+// limit runes, keeping the tail when tail is set (journals grow at the
+// end). found is false when the file does not exist.
+func (g *GitHub) RawFile(ctx context.Context, st *GHState, repo, file string, limit int, tail bool) (text string, found bool, err error) {
+	st.init()
+	key := "raw:" + repo + "/" + file
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, g.rawBase()+"/"+repo+"/HEAD/"+file, nil)
+	if err != nil {
+		return "", false, err
+	}
+	req.Header.Set("User-Agent", "kaas-agent")
+	if et := st.ETags[key]; et != "" {
+		req.Header.Set("If-None-Match", et)
+	}
+	resp, err := g.client().Do(req)
+	if err != nil {
+		return "", false, fmt.Errorf("github raw: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	switch resp.StatusCode {
+	case http.StatusNotModified:
+		if c, ok := st.Cache[key]; ok {
+			return c, true, nil
+		}
+		delete(st.ETags, key) // cache lost: fetch in full next time
+		return "", false, fmt.Errorf("github raw: %s: 304 without a cached copy", file)
+	case http.StatusOK:
+	case http.StatusNotFound:
+		delete(st.ETags, key)
+		delete(st.Cache, key)
+		return "", false, nil
+	default:
+		return "", false, fmt.Errorf("github raw: %s/%s: status %d", repo, file, resp.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	if err != nil {
+		return "", false, fmt.Errorf("github raw: read %s: %w", file, err)
+	}
+	text = strings.TrimSpace(string(data))
+	if r := []rune(text); limit > 0 && len(r) > limit {
+		if tail {
+			text = "…" + string(r[len(r)-limit:])
+		} else {
+			text = string(r[:limit]) + "…"
+		}
+	}
+	st.Cache[key] = text
+	if et := resp.Header.Get("ETag"); et != "" {
+		st.ETags[key] = et
+	}
+	return text, true, nil
+}
+
+// LatestRelease returns the newest published release of repo, with a
+// conditional request and a cached copy. found is false without releases.
+func (g *GitHub) LatestRelease(ctx context.Context, st *GHState, repo string) (rel ghRelease, found bool, err error) {
+	st.init()
+	path := "/repos/" + repo + "/releases/latest"
+	var raw json.RawMessage
+	nm, err := g.get(ctx, st, path, true, &raw)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		delete(st.ETags, path)
+		delete(st.Cache, path)
+		return ghRelease{}, false, nil
+	case err != nil:
+		return ghRelease{}, false, err
+	case nm:
+		c, ok := st.Cache[path]
+		if !ok {
+			delete(st.ETags, path)
+			return ghRelease{}, false, fmt.Errorf("github: %s: 304 without a cached copy", path)
+		}
+		raw = json.RawMessage(c)
+	default:
+		var r ghRelease
+		if err := json.Unmarshal(raw, &r); err != nil {
+			return ghRelease{}, false, fmt.Errorf("github: decode %s: %w", path, err)
+		}
+		r.Body = trimRunes(r.Body, 3000)
+		b, _ := json.Marshal(r)
+		st.Cache[path] = string(b)
+		return r, true, nil
+	}
+	if err := json.Unmarshal(raw, &rel); err != nil {
+		return ghRelease{}, false, err
+	}
+	return rel, true, nil
 }

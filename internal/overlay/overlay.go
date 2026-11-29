@@ -6,6 +6,8 @@
 //	content/<section>/<file>.md   pages written by the agent (ideas, reports, blog)
 //	data/activity.json           the agent's own log entries (array, newest last)
 //	data/status.json             current status; replaces the seeded one
+//	data/agent-state.json        mood, open items, confusion episode (served
+//	                             by kaas-site at /api/agent-state, not by Hugo)
 //
 // The site builder merges it with the sources at build time: content files
 // are copied over the base tree, activity.json is the union of both logs
@@ -28,7 +30,10 @@ import (
 const (
 	ActivityFile = "data/activity.json"
 	StatusFile   = "data/status.json"
-	ContentDir   = "content"
+	// AgentStateFile is the agent's mood and open items for
+	// GET /api/agent-state; it is not site content.
+	AgentStateFile = "data/agent-state.json"
+	ContentDir     = "content"
 )
 
 // MergeActivity returns the union of two activity.json documents. Entries

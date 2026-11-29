@@ -231,6 +231,9 @@ func Signature(dir string) (string, error) {
 			return nil //nolint:nilerr // file vanished between readdir and stat
 		}
 		rel, _ := filepath.Rel(dir, p)
+		if filepath.ToSlash(rel) == overlay.AgentStateFile {
+			return nil // agent mood, not site content: no rebuild
+		}
 		lines = append(lines, rel+"\x00"+strconv.FormatInt(fi.Size(), 10)+"\x00"+strconv.FormatInt(fi.ModTime().UnixNano(), 10))
 		return nil
 	})
