@@ -67,6 +67,22 @@ type State struct {
 	Seq        int               `json:"seq"`
 	PendingGH  []GHEvent         `json:"pending_gh,omitempty"`
 	GitHub     GHState           `json:"github"`
+
+	// ConfusedSince starts a confusion episode (confusion crossed
+	// ConfusedHigh upwards) and is cleared below ConfusedLow;
+	// ConfusionPosted is set once «запутался…» is out for the episode.
+	ConfusedSince   time.Time `json:"confused_since,omitzero"`
+	ConfusionPosted bool      `json:"confusion_posted,omitempty"`
+	// DirectionDue is when a fork's direction post is due after a new
+	// release; DirectionHash fingerprints the inputs of its last post.
+	DirectionDue  map[string]time.Time `json:"direction_due,omitempty"`
+	DirectionHash map[string]string    `json:"direction_hash,omitempty"`
+	// PrioHash fingerprints PRIORITIES.md of the aeman fork; PrioPending
+	// is a priorities update not posted yet (the model was busy).
+	PrioHash    string      `json:"prio_hash,omitempty"`
+	PrioPending *prioUpdate `json:"prio_pending,omitempty"`
+	// AgentStateSig fingerprints the last written agent-state.json.
+	AgentStateSig string `json:"agent_state_sig,omitempty"`
 }
 
 // Agent is the running kvaps.
@@ -140,6 +156,12 @@ func (a *Agent) load() error {
 	if a.st.Done == nil {
 		a.st.Done = map[string]string{}
 	}
+	if a.st.DirectionDue == nil {
+		a.st.DirectionDue = map[string]time.Time{}
+	}
+	if a.st.DirectionHash == nil {
+		a.st.DirectionHash = map[string]string{}
+	}
 	a.st.GitHub.init()
 	a.log.Info("agent state", "seed", a.st.Seed, "mood", a.st.Mood, "restored", data != nil)
 	return nil
@@ -151,6 +173,7 @@ func (a *Agent) save() error {
 		return err
 	}
 	a.st.RNG = rng
+	a.writeAgentState()
 	data, err := json.MarshalIndent(a.st, "", "  ")
 	if err != nil {
 		return err
@@ -170,12 +193,12 @@ func (a *Agent) actionSeed() (int64, *rand.Rand) {
 func (a *Agent) stepMood() {
 	now := a.now()
 	if !a.st.MoodAt.IsZero() {
-		a.st.Mood = a.st.Mood.Step(a.rng, now.Sub(a.st.MoodAt).Hours())
+		a.setMood(a.st.Mood.Step(a.rng, now.Sub(a.st.MoodAt).Hours()))
 	}
 	a.st.MoodAt = now
 }
 
-func (a *Agent) nudge(d Mood) { a.st.Mood = a.st.Mood.Nudge(d) }
+func (a *Agent) nudge(d Mood) { a.setMood(a.st.Mood.Nudge(d)) }
 
 // Run is the main loop: GitHub every PollEvery, anchors when due, a
 // weighted routine every 20–90 minutes. One thing at a time, so the model
@@ -190,7 +213,17 @@ func (a *Agent) Run(ctx context.Context) error {
 			a.st.NextPoll = now.Add(a.cfg.PollEvery)
 			_ = a.pollGitHub(ctx) // logged inside
 		}
+		if a.confusionPending() {
+			// Confusion just crossed ConfusedHigh: say so now, not on a
+			// random tick. A busy model is retried on the next pass.
+			if err := a.runRoutine(ctx, RoutineAeman); !errors.Is(err, ErrBusy) {
+				a.st.ConfusionPosted = true
+			}
+		}
 		quota := errors.Is(a.writerReady(), ErrQuota)
+		if !quota {
+			a.runDueDirections(ctx)
+		}
 		for _, an := range Anchors {
 			// Every anchor writes long texts: while the writer's quota is
 			// exhausted they wait for the backoff to pass.
@@ -206,6 +239,9 @@ func (a *Agent) Run(ctx context.Context) error {
 		if !a.now().Before(a.st.NextTick) {
 			a.stepMood()
 			r := Pick(a.rng, Weights(a.st.Mood, a.blogEligible()))
+			if r == RoutineAeman && a.st.ConfusionPosted {
+				r = RoutineChatter // already said it this episode
+			}
 			_ = a.runRoutine(ctx, r) // logged inside
 			a.st.NextTick = a.now().Add(NextTick(a.rng))
 			a.log.Info("next tick", "at", a.st.NextTick.Format(time.RFC3339))
@@ -238,7 +274,8 @@ func (a *Agent) blogEligible() bool {
 }
 
 // Once runs the named steps one after another ("github", "idea", "daily",
-// "weekly", "chatter", "bizimpact", "aeman", "blog") and saves the state.
+// "weekly", "direction", "chatter", "bizimpact", "aeman", "blog") and saves
+// the state.
 func (a *Agent) Once(ctx context.Context, steps []string) error {
 	var errs []error
 	for _, s := range steps {
@@ -247,7 +284,7 @@ func (a *Agent) Once(ctx context.Context, steps []string) error {
 		switch s {
 		case "github":
 			err = a.pollGitHub(ctx)
-		case "idea", "daily", "weekly":
+		case "idea", "daily", "weekly", "direction":
 			err = a.runAnchor(ctx, s)
 		case string(RoutineChatter), string(RoutineBizImpact), string(RoutineAeman), string(RoutineBlog):
 			err = a.runRoutine(ctx, Routine(s))
@@ -273,6 +310,8 @@ func (a *Agent) runAnchor(ctx context.Context, name string) error {
 		err = a.doReport(ctx, false)
 	case "weekly":
 		err = a.doReport(ctx, true)
+	case "direction":
+		err = a.doDirections(ctx)
 	}
 	if err != nil {
 		a.log.Warn("anchor skipped", "anchor", name, "err", err)

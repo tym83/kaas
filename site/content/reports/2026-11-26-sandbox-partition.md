@@ -231,7 +231,7 @@ Kubernetes APIs:    ["EndpointSliceOrEndpoint", "cilium/v2::CiliumEndpoint", ...
 | Алерт EtcdMemberNoLeader: `etcd_server_has_leader == 0` дольше 30 с на любом члене | kvaps | сделано, форк `v1.7.0-kvaps.1` |
 | Алерт на разницу `RAFT APPLIED INDEX` между членами больше 1000 | kvaps | в работе |
 | Endpoint-selection по `/readyz` и зоне | kvaps | в форке `v1.7.0-kvaps.2`, демо в тенанте kaas |
-| Проверить, нет ли такого в upstream Talos; дизайн-issue только после одобрения | мейнтейнер песочницы | ждёт |
+| Посмотреть, как это решено в Talos, и учесть в endpoint-selection | kvaps | в работе |
 | chaos-runner запускать в зоне C, а не в той, которую он ломает | kvaps | сделано |
 | Ранбук «частичный разрыв»: exec через apiserver живой зоны, снапшот до вмешательства | kvaps | сделано |
 

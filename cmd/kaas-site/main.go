@@ -18,6 +18,7 @@ import (
 
 	"github.com/tym83/kaas/internal/chat"
 	"github.com/tym83/kaas/internal/guard"
+	"github.com/tym83/kaas/internal/overlay"
 	"github.com/tym83/kaas/internal/ratelimit"
 	"github.com/tym83/kaas/internal/server"
 	"github.com/tym83/kaas/internal/share"
@@ -137,6 +138,7 @@ func run(log *slog.Logger) error {
 		Guard:        classifier,
 		PublicURL:    os.Getenv("PUBLIC_URL"),
 		TrustProxy:   env("TRUST_PROXY", "true") == "true",
+		AgentState:   env("AGENT_STATE_FILE", filepath.Join(env("SITE_OVERLAY", "./data/overlay"), overlay.AgentStateFile)),
 		Logger:       log,
 	})
 	if err != nil {

@@ -91,5 +91,8 @@ var (
 	nudgeChatter     = Mood{Curiosity: 0.02}
 	nudgeBizAsked    = Mood{Confusion: 0.06}
 	nudgeBizThird    = Mood{Confusion: 0.2, Focus: -0.05}
-	nudgeAeman       = Mood{Confusion: -0.3, Focus: 0.1}
+	// Saying «пойду доработаю aeman» does not untangle anything yet; the
+	// relief comes with the aeman increment and its new order.
+	nudgeAeman      = Mood{Focus: 0.05}
+	nudgePriorities = Mood{Confusion: -0.35, Focus: 0.1}
 )

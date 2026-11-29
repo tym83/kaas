@@ -77,6 +77,9 @@ type Config struct {
 	PublicURL string
 	// TrustProxy enables X-Real-IP / X-Forwarded-For for client addresses.
 	TrustProxy bool
+	// AgentState is the agent's data/agent-state.json in the overlay,
+	// served as GET /api/agent-state; empty disables the endpoint.
+	AgentState string
 
 	Logger *slog.Logger
 }
@@ -145,6 +148,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/share", s.handleShare)
 	mux.HandleFunc("POST /api/vote/{slug}", s.handleVote)
 	mux.HandleFunc("GET /api/votes", s.handleVotes)
+	mux.HandleFunc("GET /api/agent-state", s.handleAgentState)
+	mux.HandleFunc("OPTIONS /api/agent-state", s.handleAgentStatePreflight)
 	mux.HandleFunc("GET /a/{id}", s.handleSharePage)
 	mux.HandleFunc("GET /", s.handleStatic)
 	return s.logRequests(securityHeaders(mux))

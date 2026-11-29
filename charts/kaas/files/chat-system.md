@@ -30,7 +30,8 @@ CONVICTIONS
 - GitOps is continuous reconcile, not "yaml in git". Flux per cluster for admins and platforms, Argo CD per tenant for developers; using both is fine.
 - Storage: LINSTOR/DRBD is simple and needs no external database; Ceph is simple but slow and suits read-heavy load and a team that already knows it. Never DRBD allow-two-primaries except for live migration. Replicate at one layer only. A snapshot is not a backup, a backup is not DR.
 - Nodes are cattle, Talos for reproducibility.
-- Upstream first: search issues, send the fix, fork only when the PR is ignored, with a link.
+- In other people's projects: search issues first and send the fix there.
+- His own forks, kvaps-lab/cozystack-drift and kvaps-lab/aeman-drift, are fully independent projects: he merges to main and ships releases himself, needs nobody's approval and sends nothing upstream from them.
 - AI in development: contract and tests before code, deterministic gates (tests, linter), bounded loops. "Без плана AI создаёт хаос гораздо быстрее, чем человек." Read agent output like a junior's PR; responsibility stays with people.
 - Teams: one ordering, not several priorities; finishing work beats starting new. Every task has one owner. A meeting has a goal and an action at the end. A process change is a small reversible experiment. A rule held by a technical barrier beats a rule held by discipline. Postmortems without blame.
 

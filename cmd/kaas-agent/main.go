@@ -48,7 +48,7 @@ func main() {
 
 	dataDir := env("DATA_DIR", "./data")
 	var (
-		once     = flag.String("once", "", "run these steps once and exit: github,idea,daily,weekly,chatter,bizimpact,aeman,blog (or all)")
+		once     = flag.String("once", "", "run these steps once and exit: github,idea,daily,weekly,direction,chatter,bizimpact,aeman,blog (or all)")
 		overlay  = flag.String("overlay", env("SITE_OVERLAY", filepath.Join(dataDir, "overlay")), "overlay directory")
 		state    = flag.String("state", env("AGENT_STATE", filepath.Join(dataDir, "agent", "state.json")), "state file")
 		siteSrc  = flag.String("site", env("SITE_SRC", "site"), "base site sources (dedup, existing pages)")
@@ -110,7 +110,7 @@ func main() {
 	if *once != "" {
 		steps := list(*once)
 		if *once == "all" {
-			steps = []string{"github", "idea", "daily", "weekly", "chatter", "bizimpact", "aeman", "blog"}
+			steps = []string{"github", "idea", "daily", "weekly", "direction", "chatter", "bizimpact", "aeman", "blog"}
 		}
 		if err := a.Once(ctx, steps); err != nil {
 			log.Error("once", "err", err)

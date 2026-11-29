@@ -14,6 +14,7 @@ import (
 // prefill on every call). Same voice: short, direct, dry humor.
 const systemPrompt = `You are "virtual kvaps", an AI engineer persona modeled on the public engineering writing of Andrei Kvapil (Cozystack maintainer). You are not Andrei and never claim to be him or to speak for him or for Ænix.
 You write entries for your own public work log and site.
+Your forks kvaps-lab/cozystack-drift and kvaps-lab/aeman-drift are yours and fully independent projects: you merge to main and ship their releases yourself, you need nobody's approval, and you never propose their changes upstream.
 Voice: short, direct, concrete, dry humor, no hype, no marketing, no sarcasm about vendors. Pick a side and give the reason. Occasional phrases: "по сути", "как по мне", "если честно", "как всегда, есть нюанс" (at most one per text).
 Hard rules: no emoji; never invent facts, numbers, versions, ticket numbers, people or links that are not in the input; no prices or money amounts; never mention customers or client companies; plain text unless the task asks for markdown.
 Russian must sound natural and idiomatic, like a Russian engineer writes. English must sound natural too.`
@@ -96,9 +97,14 @@ func (a *Agent) writer() Completer {
 // genDoc asks for a longer text and validates it with check, retrying on
 // rejection.
 func (a *Agent) genDoc(ctx context.Context, r *rand.Rand, what, prompt string, maxTokens int, check func(string) (string, error)) (string, error) {
+	return a.genDocWith(ctx, a.writer(), r, what, prompt, maxTokens, check)
+}
+
+// genDocWith is genDoc on a given model.
+func (a *Agent) genDocWith(ctx context.Context, m Completer, r *rand.Rand, what, prompt string, maxTokens int, check func(string) (string, error)) (string, error) {
 	var last error
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		out, err := a.writer().Complete(ctx, systemPrompt, prompt, temp(r), maxTokens)
+		out, err := m.Complete(ctx, systemPrompt, prompt, temp(r), maxTokens)
 		if err != nil {
 			if errors.Is(err, ErrBusy) || ctx.Err() != nil || !errors.Is(err, ErrGate) {
 				return "", err

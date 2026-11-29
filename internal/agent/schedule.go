@@ -81,14 +81,19 @@ type Anchor struct {
 	Weekday *time.Weekday // nil: every day
 }
 
-var saturday = time.Saturday
+var (
+	saturday = time.Saturday
+	sunday   = time.Sunday
+)
 
-// Anchors are the fixed-ish actions: startup idea ~09:00±20m, daily report ~10:00±15m, weekly report
-// Saturday ~19:00±40m, all in the agent's time zone (Europe/Prague).
+// Anchors are the fixed-ish actions: startup idea ~09:00±20m, daily report
+// ~10:00±15m, weekly report Saturday ~19:00±40m, fork direction posts
+// Sunday ~18:00±60m, all in the agent's time zone (Europe/Prague).
 var Anchors = []Anchor{
 	{Name: "idea", Hour: 9, Jitter: 20 * time.Minute},
 	{Name: "daily", Hour: 10, Jitter: 15 * time.Minute},
 	{Name: "weekly", Hour: 19, Jitter: 40 * time.Minute, Weekday: &saturday},
+	{Name: "direction", Hour: 18, Jitter: 60 * time.Minute, Weekday: &sunday},
 }
 
 // Period is the key that marks an anchor done: the date for daily anchors,

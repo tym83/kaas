@@ -110,6 +110,10 @@ func TestSignature(t *testing.T) {
 	if s2, _ := Signature(ov); s2 != s1 {
 		t.Fatal("hidden temp file changed the signature")
 	}
+	write(t, filepath.Join(ov, "data", "agent-state.json"), `{"mood":{}}`)
+	if s2, _ := Signature(ov); s2 != s1 {
+		t.Fatal("the agent's mood file must not trigger a rebuild")
+	}
 	write(t, filepath.Join(ov, "data", "activity.json"), `[{"id":"a1","ts":"2026-11-28T10:00:00Z"},{"id":"a2"}]`)
 	if s3, _ := Signature(ov); s3 == s1 {
 		t.Fatal("change not detected")

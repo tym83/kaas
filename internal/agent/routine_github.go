@@ -69,6 +69,7 @@ func (a *Agent) pollGitHub(ctx context.Context) error {
 	events := a.st.PendingGH
 	a.st.PendingGH = nil
 	var errs []error
+	pending := len(events)
 	if a.cfg.Org != "" {
 		evs, err := a.cfg.GitHub.PollOrg(ctx, &a.st.GitHub, a.cfg.Org, now, a.cfg.Lookback)
 		events = append(events, evs...)
@@ -87,6 +88,14 @@ func (a *Agent) pollGitHub(ctx context.Context) error {
 			a.log.Warn("github poll", "repo", repo, "err", err)
 			errs = append(errs, err)
 		}
+	}
+	// Only freshly polled events plan direction posts and aeman updates;
+	// re-queued ones already did.
+	fresh := events[pending:]
+	a.scheduleDirections(fresh)
+	if err := a.checkPriorities(ctx, fresh); err != nil {
+		a.log.Warn("aeman priorities", "err", err)
+		errs = append(errs, err)
 	}
 	if len(events) == 0 {
 		return errors.Join(errs...)
@@ -162,7 +171,7 @@ func (a *Agent) githubEntry(ctx context.Context, g group) (Entry, error) {
 	seed, r := a.actionSeed()
 	var facts strings.Builder
 	if isFork(g.repo) || a.cfg.Org == "" {
-		fmt.Fprintf(&facts, "Repository: %s (your fork; an automated evolver pushes AI-made changes there).\n", g.repo)
+		fmt.Fprintf(&facts, "Repository: %s (your own independent fork: you merge to main and release it yourself; an automated evolver pushes AI-made changes there).\n", g.repo)
 	} else {
 		fmt.Fprintf(&facts, "Repository: %s (your rewrite project: an existing tool rebuilt from scratch; an automated evolver pushes AI-made changes there).\n", g.repo)
 	}
@@ -194,10 +203,11 @@ func (a *Agent) githubEntry(ctx context.Context, g group) (Entry, error) {
 			fmt.Fprintf(&facts, "Description: %s\n", trimRunes(head.Body, 400))
 		}
 	case "release":
-		fmt.Fprintf(&facts, "Release %s: %s\n", head.Tag, head.Title)
+		fmt.Fprintf(&facts, "Release %s: %s (you merged and shipped it yourself)\n", head.Tag, head.Title)
 		if head.Body != "" {
-			fmt.Fprintf(&facts, "Notes: %s\n", trimRunes(head.Body, 400))
+			fmt.Fprintf(&facts, "Release notes: %s\n", trimRunes(head.Body, 600))
 		}
+		facts.WriteString("For a release, say in plain words what it brings to people who run it, based on the release notes.\n")
 	}
 	prompt := facts.String() + `
 Write one line for the #github channel of your work log, in your voice: what changed, in plain words, and why it matters. One or two short sentences, at most 25 words. For several commits name the most important change and sum up the rest in a few words; do not list them all. Do not repeat commit hashes, PR numbers or the repository name. Paraphrase; do not copy the commit subject. Start with a lowercase word, like a commit log.
@@ -215,6 +225,9 @@ EN: Harbor and Alerta stopped leaking credentials into logs. A secret in a log i
 	}
 	e := a.newEntry(seed, g.last().Time)
 	e.Channel, e.Author, e.Category, e.Where = "#github", "github", category(g.repo), g.repo
+	if head.Kind == "release" && isFork(g.repo) {
+		e.Category = "fork" // releases of both forks sit together
+	}
 	switch head.Kind {
 	case "commit":
 		ref := short(g.last().SHA)
