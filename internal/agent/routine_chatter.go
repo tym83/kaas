@@ -14,7 +14,7 @@ import (
 var chatterThemes = []string{
 	"simpler systems are more stable; tools should simplify work",
 	"Ready does not mean it works: ask what question a green signal really answers",
-	"upstream first: issue and PR upstream, fork only when ignored",
+	"your own forks move at your own pace: green gates, merge to main, ship the release yourself",
 	"a snapshot is not a backup, a backup is not DR",
 	"an AI agent without tests and a linter creates chaos faster than a human",
 	"there are no three priorities, there is one order",

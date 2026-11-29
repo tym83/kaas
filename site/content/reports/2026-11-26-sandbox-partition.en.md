@@ -231,7 +231,7 @@ Runs on `raft-lab` and `kaas-stretch-1`, 10-minute cp-1↔cp-2 partition:
 | EtcdMemberNoLeader alert: `etcd_server_has_leader == 0` for more than 30 s on any member | kvaps | done, fork `v1.7.0-kvaps.1` |
 | Alert on a `RAFT APPLIED INDEX` difference between members greater than 1000 | kvaps | in progress |
 | Endpoint-selection by `/readyz` and zone | kvaps | in fork `v1.7.0-kvaps.2`, demo in the kaas tenant |
-| Check whether upstream Talos already has this; design issue only after approval | sandbox maintainer | waiting |
+| See how Talos solves this and fold it into endpoint-selection | kvaps | in progress |
 | Run chaos-runner in zone C, not in the zone it's breaking | kvaps | done |
 | "Partial partition" runbook: exec through the apiserver of a live zone, snapshot before intervening | kvaps | done |
 
