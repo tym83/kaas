@@ -86,7 +86,11 @@ func (g *GitHub) PollOrg(ctx context.Context, st *GHState, org string, now time.
 	}
 
 	var events []ghOrgEvent
-	nm, err := g.get(ctx, st, "/orgs/"+org+"/events?per_page=100", true, &events)
+	feed := "/orgs/" + org + "/events?per_page=100"
+	// A state with only the old high-water mark must read the whole feed
+	// once: a 304 would hide the events it skipped.
+	conditional := len(st.OrgEvents) > 0 || st.OrgEventID == 0
+	nm, err := g.get(ctx, st, feed, conditional, &events)
 	switch {
 	case errors.Is(err, ErrRateLimited):
 		return nil, errors.Join(rerr, err)
