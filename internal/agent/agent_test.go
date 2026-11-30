@@ -281,3 +281,50 @@ func TestBlogOffByDefault(t *testing.T) {
 		t.Fatal("blog not eligible when on with a writer")
 	}
 }
+
+// A restart after the anchor time runs today's report at once; a report
+// marked done whose page is missing runs once more, and only once.
+func TestRunDueAnchorsCatchUp(t *testing.T) {
+	loc, _ := time.LoadLocation("Europe/Prague")
+	llm, calls := fakeLLM(t, false)
+	c := &clock{t: time.Date(2026, 11, 30, 9, 30, 0, 0, loc)}
+	a, dir := newForkAgent(t, llm.URL, "http://127.0.0.1:1", c, nil)
+	ov := filepath.Join(dir, "overlay", "content")
+	if err := os.MkdirAll(filepath.Join(ov, "ideas"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ov, "ideas", "2026-11-30-x.md"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a.st.Done = map[string]string{"idea": "2026-11-30", "daily": "2026-11-28", "weekly": "2026-W48", "direction": "2026-W48"}
+	report := filepath.Join(ov, "reports", "2026-11-30-daily.md")
+
+	// Before today's anchor time nothing runs, and yesterday is not backfilled.
+	a.runDueAnchors(context.Background())
+	if calls.Load() != 0 || a.st.Done["daily"] != "2026-11-28" {
+		t.Fatalf("ran before the anchor time: %d calls, done %v", calls.Load(), a.st.Done)
+	}
+	// Restarted at noon, past the ~10:00 anchor: the report runs now.
+	c.t = time.Date(2026, 11, 30, 12, 0, 0, 0, loc)
+	a.runDueAnchors(context.Background())
+	if _, err := os.Stat(report); err != nil || a.st.Done["daily"] != "2026-11-30" {
+		t.Fatalf("daily not caught up: %v, done %v", err, a.st.Done)
+	}
+	// Done but the page is gone: one more run.
+	if err := os.Remove(report); err != nil {
+		t.Fatal(err)
+	}
+	a.runDueAnchors(context.Background())
+	if _, err := os.Stat(report); err != nil || a.st.CatchUp["daily"] != "2026-11-30" {
+		t.Fatalf("missing daily not rewritten: %v, catch-up %v", err, a.st.CatchUp)
+	}
+	// ...and only one.
+	if err := os.Remove(report); err != nil {
+		t.Fatal(err)
+	}
+	n := calls.Load()
+	a.runDueAnchors(context.Background())
+	if calls.Load() != n {
+		t.Fatal("catch-up ran twice in one day")
+	}
+}
