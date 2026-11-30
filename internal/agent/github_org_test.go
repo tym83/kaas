@@ -148,7 +148,11 @@ func TestGitHubPollOrgNonMonotonicIDs(t *testing.T) {
 		g := &GitHub{BaseURL: srv.URL, Identity: DriftIdentity}
 		st := GHState{Baseline: map[string]time.Time{"kvaps-lab/aeman-drift": now.Add(-72 * time.Hour)}}
 		if migrate {
-			st.OrgEventID = 28672312882 // an old state: high-water mark only
+			// An old state: the high-water mark only, and the feed with the
+			// release already fetched (its ETag cached), so a conditional
+			// request would get a 304.
+			st.OrgEventID = 28672312882
+			st.ETags = map[string]string{"/orgs/kvaps-lab/events?per_page=100": `W/"` + hash("["+release+","+push+"]") + `"`}
 		} else if _, err := g.PollOrg(context.Background(), &st, "kvaps-lab", now.Add(-time.Hour), 3*time.Hour); err != nil {
 			t.Fatal(err)
 		}
