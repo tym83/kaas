@@ -87,8 +87,8 @@ func TestGitHubPollOrg(t *testing.T) {
 	if len(evs) != 1 || evs[0].Repo != "kvaps-lab/patroni-go" {
 		t.Fatalf("first poll = %+v (the moved fork's commit must not repeat)", evs)
 	}
-	if strings.Join(st.OrgRepos, ",") != "kvaps-lab/cozystack-drift,kvaps-lab/patroni-go" || st.OrgEventID != 100 {
-		t.Fatalf("org state: repos %v, event %d", st.OrgRepos, st.OrgEventID)
+	if strings.Join(st.OrgRepos, ",") != "kvaps-lab/cozystack-drift,kvaps-lab/patroni-go" || len(st.OrgEvents) != 1 {
+		t.Fatalf("org state: repos %v, events %v", st.OrgRepos, st.OrgEvents)
 	}
 	if f.hit("/repos/kvaps-lab/old/commits") != 0 {
 		t.Fatal("archived repo polled")
@@ -130,6 +130,45 @@ func TestGitHubPollOrg(t *testing.T) {
 	}
 	if f.hit("/repos/kvaps-lab/cozystack-drift/commits") != 2 {
 		t.Fatal("fallback did not poll every repo")
+	}
+}
+
+// A ReleaseEvent can carry a smaller id than an older PushEvent: the feed
+// is diffed by id, so the release is still polled. A state that only has
+// the old high-water mark acts on the last day of the feed once.
+func TestGitHubPollOrgNonMonotonicIDs(t *testing.T) {
+	now := time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC)
+	rel := `[{"tag_name":"kvaps-v0.1.0","name":"kvaps-v0.1.0","published_at":"2026-11-30T08:35:53Z","author":{"login":"tym83"}}]`
+	push := `{"id":"28672312882","type":"PushEvent","repo":{"name":"kvaps-lab/aeman-drift"},"created_at":"2026-11-28T22:53:25Z"}`
+	release := `{"id":"21707458460","type":"ReleaseEvent","repo":{"name":"kvaps-lab/aeman-drift"},"created_at":"2026-11-30T08:35:53Z"}`
+	for _, migrate := range []bool{false, true} {
+		repo := &fakeGitHub{full: map[string]int{}, commits: "[]", pulls: "[]", releases: "[]"}
+		f := &fakeOrg{hits: map[string]int{}, repo: repo, repos: `[{"full_name":"kvaps-lab/aeman-drift"}]`, events: "[" + push + "]"}
+		srv := httptest.NewServer(f)
+		g := &GitHub{BaseURL: srv.URL, Identity: DriftIdentity}
+		st := GHState{Baseline: map[string]time.Time{"kvaps-lab/aeman-drift": now.Add(-72 * time.Hour)}}
+		if migrate {
+			st.OrgEventID = 28672312882 // an old state: high-water mark only
+		} else if _, err := g.PollOrg(context.Background(), &st, "kvaps-lab", now.Add(-time.Hour), 3*time.Hour); err != nil {
+			t.Fatal(err)
+		}
+		repo.mu.Lock()
+		repo.releases = rel
+		repo.mu.Unlock()
+		f.mu.Lock()
+		f.events = "[" + release + "," + push + "]"
+		f.mu.Unlock()
+		evs, err := g.PollOrg(context.Background(), &st, "kvaps-lab", now, 3*time.Hour)
+		srv.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(evs) != 1 || evs[0].Kind != "release" || evs[0].Tag != "kvaps-v0.1.0" {
+			t.Fatalf("migrate=%v: events %+v", migrate, evs)
+		}
+		if st.OrgEventID != 0 || len(st.OrgEvents) != 2 {
+			t.Fatalf("migrate=%v: feed state %d %v", migrate, st.OrgEventID, st.OrgEvents)
+		}
 	}
 }
 

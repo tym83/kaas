@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -25,7 +24,16 @@ type ghOrgEvent struct {
 	Repo struct {
 		Name string `json:"name"`
 	} `json:"repo"`
+	CreatedAt time.Time `json:"created_at"`
 }
+
+// Org feed bookkeeping: handled event ids are kept this long, and a state
+// that only knows the old high-water mark acts on the events of the last
+// orgMigrateWindow once.
+const (
+	orgEventsKeep    = 7 * 24 * time.Hour
+	orgMigrateWindow = 24 * time.Hour
+)
 
 // orgRepos returns the org's public, non-archived repositories, refreshed
 // at most every orgReposEvery (one conditional request).
@@ -88,14 +96,23 @@ func (g *GitHub) PollOrg(ctx context.Context, st *GHState, org string, now time.
 			todo[r] = wantAll
 		}
 	case !nm:
-		newest := st.OrgEventID
+		// Event ids are not monotonic across event types (a ReleaseEvent
+		// can carry a smaller id than an older PushEvent), so the feed is
+		// diffed against the ids already handled, not a high-water mark.
+		first := len(st.OrgEvents) == 0 && st.OrgEventID == 0
+		migrate := len(st.OrgEvents) == 0 && st.OrgEventID != 0
+		if st.OrgEvents == nil {
+			st.OrgEvents = map[string]time.Time{}
+		}
 		for _, e := range events {
-			id, perr := strconv.ParseInt(e.ID, 10, 64)
-			if perr != nil || id <= st.OrgEventID {
+			if e.ID == "" {
 				continue
 			}
-			newest = max(newest, id)
-			if st.OrgEventID == 0 {
+			if _, done := st.OrgEvents[e.ID]; done {
+				continue
+			}
+			st.OrgEvents[e.ID] = now
+			if first || (migrate && now.Sub(e.CreatedAt) > orgMigrateWindow) {
 				continue // first feed: the full polls of new repos cover it
 			}
 			if !strings.HasPrefix(e.Repo.Name, org+"/") {
@@ -112,7 +129,12 @@ func (g *GitHub) PollOrg(ctx context.Context, st *GHState, org string, now time.
 				todo[e.Repo.Name] = wantAll
 			}
 		}
-		st.OrgEventID = newest
+		st.OrgEventID = 0
+		for id, t := range st.OrgEvents {
+			if now.Sub(t) > orgEventsKeep {
+				delete(st.OrgEvents, id)
+			}
+		}
 	}
 
 	names := make([]string, 0, len(todo))
