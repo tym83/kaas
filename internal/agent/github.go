@@ -86,10 +86,12 @@ type GHState struct {
 	Recent []GHEvent `json:"recent,omitempty"`
 
 	// Org mode (GITHUB_ORG): the org's public repos, refreshed hourly,
-	// and the newest org event already handled.
-	OrgRepos   []string  `json:"org_repos,omitempty"`
-	OrgReposAt time.Time `json:"org_repos_at,omitzero"`
-	OrgEventID int64     `json:"org_event_id,omitempty"`
+	// and the org feed events already handled (id -> when). OrgEventID is
+	// the old high-water mark, read once to migrate a state.
+	OrgRepos   []string             `json:"org_repos,omitempty"`
+	OrgReposAt time.Time            `json:"org_repos_at,omitzero"`
+	OrgEvents  map[string]time.Time `json:"org_events,omitempty"`
+	OrgEventID int64                `json:"org_event_id,omitempty"`
 
 	// Cache keeps the last body of conditional file and release requests
 	// (keyed like ETags), so a 304 still has content.

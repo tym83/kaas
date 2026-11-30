@@ -32,12 +32,14 @@ var (
 )
 
 // parsePriorities returns the first three items of PRIORITIES.md: the
-// numbered list when there is one, the bullets otherwise.
+// numbered list when there is one, the bullets otherwise. Lines that are
+// the agent's own chatter («запутался в приоритетах…», «…бизнес-импакт?»)
+// are not work and are dropped.
 func parsePriorities(md string) []string {
 	var numbered, bullets []string
 	for l := range strings.SplitSeq(md, "\n") {
 		m := rePrioItem.FindStringSubmatch(l)
-		if m == nil {
+		if m == nil || isMetaLine(m[1]) {
 			continue
 		}
 		item := reCheckbox.ReplaceAllString(m[1], "")

@@ -135,4 +135,19 @@ func TestAnchorsJitterAndDue(t *testing.T) {
 	if p := weekly.Period(sat); p != "2026-W49" {
 		t.Fatalf("weekly period %q", p)
 	}
+	// A restart on Sunday catches up Saturday's report of the same ISO
+	// week; Monday starts a new week and does not backfill.
+	if !weekly.Due(time.Date(2026, 12, 6, 10, 0, 0, 0, loc), 42, "2026-W48") {
+		t.Fatal("weekly report not caught up on Sunday")
+	}
+	if weekly.Due(time.Date(2026, 12, 7, 10, 0, 0, 0, loc), 42, "2026-W48") {
+		t.Fatal("weekly report backfilled on Monday")
+	}
+	daily := Anchors[1]
+	if daily.Due(time.Date(2026, 11, 30, 9, 30, 0, 0, loc), 42, "2026-11-28") {
+		t.Fatal("daily report backfilled before today's anchor time")
+	}
+	if !daily.Due(time.Date(2026, 11, 30, 23, 0, 0, 0, loc), 42, "2026-11-29") {
+		t.Fatal("daily report not caught up late in the day")
+	}
 }

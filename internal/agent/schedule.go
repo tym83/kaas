@@ -125,9 +125,26 @@ func (a Anchor) At(t time.Time, seed int64) (at time.Time, ok bool) {
 	return base.Add(off), true
 }
 
+// Last returns the anchor's time in the current period of now: today's
+// time for daily anchors, this ISO week's run day for weekly ones. ok is
+// false when that time is still ahead (or the week's run day is too).
+// Earlier periods are never looked at, so nothing is backfilled.
+func (a Anchor) Last(now time.Time, seed int64) (at time.Time, ok bool) {
+	day := now
+	if a.Weekday != nil {
+		day = now.AddDate(0, 0, -((int(now.Weekday()) - int(*a.Weekday) + 7) % 7))
+		if a.Period(day) != a.Period(now) {
+			return time.Time{}, false
+		}
+	}
+	at, ok = a.At(day, seed)
+	return at, ok && !now.Before(at)
+}
+
 // Due reports whether the anchor should run at now given the period it last
-// ran in.
+// ran in: its time in the current period has passed and it has not run in
+// this period yet (a restart after the anchor time catches up).
 func (a Anchor) Due(now time.Time, seed int64, lastPeriod string) bool {
-	at, ok := a.At(now, seed)
-	return ok && !now.Before(at) && lastPeriod != a.Period(now)
+	_, ok := a.Last(now, seed)
+	return ok && lastPeriod != a.Period(now)
 }

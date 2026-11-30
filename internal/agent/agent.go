@@ -81,6 +81,9 @@ type State struct {
 	// is a priorities update not posted yet (the model was busy).
 	PrioHash    string      `json:"prio_hash,omitempty"`
 	PrioPending *prioUpdate `json:"prio_pending,omitempty"`
+	// CatchUp is the period of an anchor's one catch-up run: an anchor
+	// marked done whose page was never written runs once more.
+	CatchUp map[string]string `json:"catch_up,omitempty"`
 	// AgentStateSig fingerprints the last written agent-state.json.
 	AgentStateSig string `json:"agent_state_sig,omitempty"`
 }
@@ -156,6 +159,9 @@ func (a *Agent) load() error {
 	if a.st.Done == nil {
 		a.st.Done = map[string]string{}
 	}
+	if a.st.CatchUp == nil {
+		a.st.CatchUp = map[string]string{}
+	}
 	if a.st.DirectionDue == nil {
 		a.st.DirectionDue = map[string]time.Time{}
 	}
@@ -224,17 +230,10 @@ func (a *Agent) Run(ctx context.Context) error {
 		if !quota {
 			a.runDueDirections(ctx)
 		}
-		for _, an := range Anchors {
+		if !quota {
 			// Every anchor writes long texts: while the writer's quota is
 			// exhausted they wait for the backoff to pass.
-			if !quota && an.Due(a.now(), a.st.Seed, a.st.Done[an.Name]) {
-				// A busy model or an exhausted quota is retried on the next
-				// pass; any other failure (gates, duplicates) gives up for
-				// this period.
-				if err := a.runAnchor(ctx, an.Name); !errors.Is(err, ErrBusy) && !errors.Is(err, ErrQuota) {
-					a.st.Done[an.Name] = an.Period(a.now())
-				}
-			}
+			a.runDueAnchors(ctx)
 		}
 		if !a.now().Before(a.st.NextTick) {
 			a.stepMood()
@@ -254,6 +253,62 @@ func (a *Agent) Run(ctx context.Context) error {
 			return nil //nolint:nilerr // context cancelled: clean shutdown
 		}
 	}
+}
+
+// runDueAnchors runs every anchor whose time in the current period has
+// passed: once when it has not run in this period (also right after a
+// restart past its time), and once more when it ran but its page is
+// missing. A busy model or an exhausted quota is retried on the next pass;
+// any other failure (gates, duplicates) gives up for this period.
+func (a *Agent) runDueAnchors(ctx context.Context) {
+	for _, an := range Anchors {
+		now := a.now()
+		period := an.Period(now)
+		switch {
+		case an.Due(now, a.st.Seed, a.st.Done[an.Name]):
+			a.log.Info("anchor due", "anchor", an.Name, "period", period, "last", a.st.Done[an.Name])
+		case a.st.Done[an.Name] == period && a.st.CatchUp[an.Name] != period && !a.anchorWritten(an.Name, now):
+			if _, ok := an.Last(now, a.st.Seed); !ok {
+				continue
+			}
+			a.st.CatchUp[an.Name] = period
+			a.log.Info("anchor catch-up: done but nothing written", "anchor", an.Name, "period", period)
+		default:
+			continue
+		}
+		if err := a.runAnchor(ctx, an.Name); !errors.Is(err, ErrBusy) && !errors.Is(err, ErrQuota) {
+			a.st.Done[an.Name] = an.Period(a.now())
+		}
+	}
+}
+
+// anchorWritten reports whether the anchor's page for the period of now
+// exists: today's idea or daily report, this ISO week's weekly report.
+// Anchors without one page (direction) count as written.
+func (a *Agent) anchorWritten(name string, now time.Time) bool {
+	switch name {
+	case "idea":
+		date := now.Format("2006-01-02")
+		for _, root := range a.contentRoots() {
+			if m, _ := filepath.Glob(filepath.Join(root, "ideas", date+"-*.md")); len(m) > 0 {
+				return true
+			}
+		}
+		return false
+	case "daily":
+		return a.pageExists("reports/" + now.Format("2006-01-02") + "-daily.md")
+	case "weekly":
+		_, w := now.ISOWeek()
+		for d := now; ; d = d.AddDate(0, 0, -1) {
+			if _, dw := d.ISOWeek(); dw != w {
+				return false
+			}
+			if a.pageExists("reports/" + d.Format("2006-01-02") + "-weekly.md") {
+				return true
+			}
+		}
+	}
+	return true
 }
 
 func minTime(ts ...time.Time) time.Time {
@@ -477,16 +532,22 @@ func (a *Agent) setStatus(ru, en string) {
 // pageExists reports whether a content page exists in the base sources or
 // the overlay. With Force, only the overlay counts.
 func (a *Agent) pageExists(rel string) bool {
-	paths := []string{filepath.Join(a.cfg.Overlay, overlay.ContentDir, rel)}
-	if !a.cfg.Force && a.cfg.SiteSrc != "" {
-		paths = append(paths, filepath.Join(a.cfg.SiteSrc, "content", rel))
-	}
-	for _, p := range paths {
-		if _, err := os.Stat(p); err == nil {
+	for _, root := range a.contentRoots() {
+		if _, err := os.Stat(filepath.Join(root, rel)); err == nil {
 			return true
 		}
 	}
 	return false
+}
+
+// contentRoots are the overlay's content/ and, without Force, the base
+// sources' content/.
+func (a *Agent) contentRoots() []string {
+	roots := []string{filepath.Join(a.cfg.Overlay, overlay.ContentDir)}
+	if !a.cfg.Force && a.cfg.SiteSrc != "" {
+		roots = append(roots, filepath.Join(a.cfg.SiteSrc, "content"))
+	}
+	return roots
 }
 
 func (a *Agent) writePage(rel string, body string) error {

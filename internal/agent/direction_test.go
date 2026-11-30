@@ -299,9 +299,8 @@ func TestConfusionEpisode(t *testing.T) {
 	if a.st.Mood.Confusion < ConfusedHigh || a.confusionPending() {
 		t.Fatalf("after the post: confusion %v, pending %v", a.st.Mood.Confusion, a.confusionPending())
 	}
-	open := readState()["open"].([]any)
-	if len(open) != 1 || !strings.HasPrefix(open[0].(map[string]any)["title"].(string), "Запутался в приоритетах") ||
-		open[0].(map[string]any)["where"] != "kvaps-lab/aeman-drift" {
+	// «Запутался…» is chatter about the work, not work: never an open item.
+	if open := readState()["open"].([]any); len(open) != 0 {
 		t.Fatalf("open = %v", open)
 	}
 	c.t = c.t.Add(time.Hour)
@@ -315,11 +314,6 @@ func TestConfusionEpisode(t *testing.T) {
 	}
 	if st := readState(); st["confused_since"] != nil {
 		t.Fatalf("confused_since kept: %v", st["confused_since"])
-	}
-	// Open items are only in-progress entries of the last 48 h.
-	c.t = c.t.Add(49 * time.Hour)
-	if open := readState()["open"].([]any); len(open) != 0 {
-		t.Fatalf("stale open items: %v", open)
 	}
 }
 
@@ -395,10 +389,55 @@ func TestParsePriorities(t *testing.T) {
 		"intro\n- bullet\n1. first\n":      {"first"},
 		"no list here":                     nil,
 		"1. [link](https://example.com) x": {"link x"},
+		"1. Запутался в приоритетах: WIP. Пойду доработаю aeman.\n2. Добавить тёмную тему. А какой у этого бизнес-импакт?\n3. Patroni port\n": {"Patroni port"},
 	}
 	for in, want := range cases {
 		if got := parsePriorities(in); strings.Join(got, "|") != strings.Join(want, "|") {
 			t.Errorf("parsePriorities(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// Open items are real work: in-progress work entries of the last 72 h and
+// the latest commit of every repo active in the last 48 h, deduplicated,
+// at most eight; chatter, confusion, ideas and #aeman never.
+func TestOpenItemsAreRealWork(t *testing.T) {
+	llm, _ := fakeLLM(t, false)
+	c := &clock{t: time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)}
+	a, _ := newForkAgent(t, llm.URL, "http://127.0.0.1:1", c, nil)
+	add := func(ago time.Duration, channel, category, what, where string) {
+		e := a.newEntry(1, c.t.Add(-ago))
+		e.Channel, e.Category, e.What, e.Where, e.Result = channel, category, what, where, "in-progress"
+		if err := a.appendEntries(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(time.Hour, "#general", "process", "Добавить тёмную тему к странице логов. А какой у этого бизнес-импакт?", "")
+	add(time.Hour, "#aeman", "aeman", "Запутался в приоритетах: WIP. Пойду доработаю aeman.", "kvaps-lab/aeman-drift")
+	add(time.Hour, "#ideas", "idea", "Идея для стартапа", "")
+	add(2*time.Hour, "#github", "fork", "PR #7 открыт: порт Patroni", "kvaps-lab/cozystack-drift")
+	add(3*time.Hour, "#github", "fork", "PR #7  открыт: порт patroni.", "kvaps-lab/cozystack-drift") // duplicate
+	add(4*time.Hour, "#lab", "rewrite", "Переписываю patroni на Go", "kvaps-lab/patroni-go")
+	add(5*time.Hour, "#incidents", "incident", "Разбираю падение etcd", "")
+	add(80*time.Hour, "#articles", "article", "Старая статья", "")
+	a.st.GitHub.Recent = []GHEvent{
+		{Repo: "kvaps-lab/aeman-drift", Kind: "commit", Title: "docs: cycle 3 diary", Time: c.t.Add(-20 * time.Hour)},
+		{Repo: "kvaps-lab/aeman-drift", Kind: "commit", Title: "feat(boardservice): a write door for a person's wip limit", Time: c.t.Add(-90 * time.Minute)},
+		{Repo: "kvaps-lab/aeman-drift", Kind: "commit", Title: "feat(mcpserver): set_wip tool", Time: c.t.Add(-90 * time.Minute)},
+		{Repo: "kvaps-lab/cozystack-drift", Kind: "commit", Title: "fix: old", Time: c.t.Add(-50 * time.Hour)},
+		{Repo: "kvaps-lab/aeman-drift", Kind: "release", Tag: "kvaps-v0.1.0", Title: "kvaps-v0.1.0", Time: c.t.Add(-time.Hour)},
+	}
+	var got []string
+	for _, it := range a.openItems() {
+		got = append(got, it.Title+" @"+it.Where)
+	}
+	want := []string{
+		"Продолжить: a write door for a person's wip limit @kvaps-lab/aeman-drift",
+		"PR #7 открыт: порт Patroni @kvaps-lab/cozystack-drift",
+		"Переписываю patroni на Go @kvaps-lab/patroni-go",
+		"Разбираю падение etcd @",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("open items:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }

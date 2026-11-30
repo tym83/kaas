@@ -84,7 +84,11 @@ It never posts outside the site: no Slack, Telegram or GitHub writes.
   unless `AGENT_BLOG=on`, the CPU model makes factual slips in deep dives).
   Anchors with deterministic jitter, Europe/Prague: startup idea ~09:00±20m,
   daily report ~10:00±15m, weekly report Saturday ~19:00±40m, fork
-  direction posts Sunday ~18:00±60m.
+  direction posts Sunday ~18:00±60m. An anchor whose time in the current
+  period (today, or this ISO week for weekly ones) has passed runs as soon
+  as the agent is up, so a restart after 10:00 still writes today's report;
+  one marked done whose page is missing runs once more. Earlier days are
+  never backfilled.
 - **Fork direction.** Weekly and 1–3 hours after a new release of a fork,
   he reads the fork's `DIRECTION.md`, the tail of `EVOLUTION.md` and the
   latest release notes (raw.githubusercontent.com and the API, conditional
@@ -100,8 +104,14 @@ It never posts outside the site: no Slack, Telegram or GitHub writes.
   `EVOLUTION.md`), or a new or changed `PRIORITIES.md`, is posted to `#aeman`
   as «Доработал aeman: <increment>. Теперь порядок такой: 1) … 2) … 3) …»
   (the first three items of `PRIORITIES.md`), resolves the open «запутался»
-  entries and lowers confusion. Mood, open items (in-progress entries of the
-  last 48 h, at most 8) and `confused_since` are written to
+  entries and lowers confusion; `PRIORITIES.md` lines that are his own
+  chatter («запутался…», «…бизнес-импакт?») are left out of the order.
+  Mood, open items (real work only: in-progress `#github`, `#lab`,
+  `#incidents`, `#articles` or fork/rewrite entries of the last 72 h, plus
+  «Продолжить: <subject>» for the latest commit of every watched repo active
+  in the last 48 h; never `#general`, `#aeman`, `#ideas` or business-impact
+  questions; deduplicated, at most 8, newest first) and `confused_since`
+  are written to
   `data/agent-state.json` in the overlay (on change only; it does not trigger
   site rebuilds) and served by `kaas-site` as `GET /api/agent-state`, which
   drift-evolver reads.
