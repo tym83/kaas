@@ -32,7 +32,7 @@ RUN set -eu; \
     /usr/local/bin/hugo version
 
 # 3. Go binaries; kaas-site embeds the site built in stage 1.
-FROM golang:1.26.10-alpine3.23 AS build
+FROM golang:1.26.11-alpine3.23 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
